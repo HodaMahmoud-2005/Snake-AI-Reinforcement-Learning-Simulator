@@ -76,3 +76,6 @@ dist/
 # Keep trained models, experimental
 # results, figures, reports and docs
 # tracked when required.
+
+# Saved trained models
+models/

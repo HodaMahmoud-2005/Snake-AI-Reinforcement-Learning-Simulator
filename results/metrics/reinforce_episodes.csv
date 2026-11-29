@@ -1,0 +1,3 @@
+method,episode,seed,initial_state_index,episode_return,steps,apples,success,terminated,truncated,elapsed_seconds
+reinforce,1,42,0,-22.0,3,0,False,True,False,0.00016459997277706861
+reinforce,2,42,0,-20.0,1,0,False,True,False,5.080003757029772e-05
