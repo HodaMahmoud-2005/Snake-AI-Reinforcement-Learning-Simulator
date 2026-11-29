@@ -2,6 +2,7 @@
 
 SNAKE-16: tabular Softmax policy.
 SNAKE-12: episode trajectory collection and discounted returns.
+SNAKE-17: REINFORCE policy-gradient updates.
 """
 
 import random
@@ -164,3 +165,113 @@ def collect_episode(
         success=bool(info["success"]),
         termination_reason=info["termination_reason"],
     )
+
+
+# ==================================================
+# SNAKE-17: REINFORCE policy-gradient update
+# ==================================================
+
+def log_softmax_gradient(probs, action: int) -> list[float]:
+    """d log pi(a|s) / d logits = onehot(a) - probs (tabular Softmax)."""
+    if not 0 <= int(action) < len(probs):
+        raise ValueError("action index out of range.")
+    return [(1.0 if i == int(action) else 0.0) - p for i, p in enumerate(probs)]
+
+
+@dataclass(frozen=True, slots=True)
+class EpisodeLog:
+    """Per-episode record. Rewards are the environment's, unmodified."""
+
+    episode_reward: float
+    steps: int
+    success: bool
+    terminated: bool
+    truncated: bool
+    termination_reason: str | None
+    states_updated: int
+    gradient_norm: float
+
+
+def compute_episode_gradients(
+    policy: SoftmaxPolicy,
+    trajectory: Trajectory,
+    returns,
+    gamma: float = RL_CONFIG.gamma,
+) -> dict[SnakeState, list[float]]:
+    """Accumulate sum_t gamma^t * G_t * grad log pi(a_t|s_t) per state.
+
+    The policy is read-only here, so every term uses the parameters that
+    generated the episode. Returns are validated against the trajectory.
+    """
+    n = len(trajectory)
+    if not (len(trajectory.states) == len(trajectory.actions) == len(returns) == n):
+        raise ValueError("States, actions, rewards and returns must have equal length.")
+    if not all(isfinite(g) for g in returns):
+        raise ValueError("Returns must be finite.")
+    if type(gamma) not in (int, float) or not 0 <= gamma <= 1:
+        raise ValueError("gamma must satisfy 0 <= gamma <= 1.")
+
+    grads: dict[SnakeState, list[float]] = {}
+    for t, (state, action, g) in enumerate(zip(trajectory.states, trajectory.actions, returns)):
+        direction = log_softmax_gradient(policy.probabilities(state), action)
+        weight = (gamma ** t) * g
+        total = grads.setdefault(state, [0.0] * N_ACTIONS)
+        for i in range(N_ACTIONS):
+            total[i] += weight * direction[i]
+    return grads
+
+
+def reinforce_update(
+    policy: SoftmaxPolicy,
+    trajectory: Trajectory,
+    *,
+    alpha: float = RL_CONFIG.reinforce_alpha,
+    gamma: float = RL_CONFIG.gamma,
+) -> EpisodeLog:
+    """One REINFORCE step: theta += alpha * sum_t gamma^t G_t grad log pi.
+
+    Gradients for the whole episode are accumulated first and applied once,
+    so the policy stays fixed throughout. For a truncated episode G_t is the
+    finite sampled return (no bootstrap, no extra penalty).
+    """
+    if type(alpha) not in (int, float) or not isfinite(alpha) or alpha <= 0:
+        raise ValueError("alpha must be positive and finite.")
+    returns = discounted_returns(trajectory.rewards, gamma)
+    grads = compute_episode_gradients(policy, trajectory, returns, gamma)
+
+    norm_sq = 0.0
+    for state, grad in grads.items():
+        logits = policy.logits_for(state)
+        for i in range(N_ACTIONS):
+            logits[i] += alpha * grad[i]
+            norm_sq += grad[i] ** 2
+
+    return EpisodeLog(
+        episode_reward=trajectory.total_reward,
+        steps=len(trajectory),
+        success=trajectory.success,
+        terminated=trajectory.terminated,
+        truncated=trajectory.truncated,
+        termination_reason=trajectory.termination_reason,
+        states_updated=len(grads),
+        gradient_norm=norm_sq ** 0.5,
+    )
+
+
+def train_reinforce(
+    env: SnakeEnv,
+    policy: SoftmaxPolicy,
+    episodes: int = RL_CONFIG.training_episodes,
+    *,
+    alpha: float = RL_CONFIG.reinforce_alpha,
+    gamma: float = RL_CONFIG.gamma,
+    start_index: int | None = None,
+) -> list[EpisodeLog]:
+    """Train for a number of episodes and return one log entry per episode."""
+    if type(episodes) is not int or episodes < 0:
+        raise ValueError("episodes must be a non-negative integer.")
+    logs = []
+    for _ in range(episodes):
+        trajectory = collect_episode(env, policy, start_index=start_index)
+        logs.append(reinforce_update(policy, trajectory, alpha=alpha, gamma=gamma))
+    return logs
