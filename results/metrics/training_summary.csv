@@ -1,0 +1,4 @@
+method,seed,episodes,total_elapsed_seconds
+q_learning,42,2,0.0001246999017894268
+reinforce,42,2,0.0002612000098451972
+value_iteration,42,0,0.035541199962608516
