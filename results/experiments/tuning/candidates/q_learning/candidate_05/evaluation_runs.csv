@@ -1,0 +1,4 @@
+method,run,training_seed,episodes,mean_total_reward,win_rate,mean_apples,mean_winning_steps,training_seconds,policy_mode,mean_discounted_return,mean_steps,collision_rate,truncation_rate,reward_std,min_reward,max_reward,evaluation_seconds,environment_interactions
+q_learning,1,45,100,120.0,1.0,3.0,13.0,0.5998667000094429,greedy,67.76394719301776,13.0,0.0,0.0,0.0,120.0,120.0,0.006965900072827935,1300
+q_learning,2,46,100,120.0,1.0,3.0,13.0,0.6091050000395626,greedy,67.76394719301776,13.0,0.0,0.0,0.0,120.0,120.0,0.00555409980006516,1300
+q_learning,3,47,100,120.0,1.0,3.0,13.0,0.5388802999514155,greedy,67.76394719301776,13.0,0.0,0.0,0.0,120.0,120.0,0.005192799435462803,1300

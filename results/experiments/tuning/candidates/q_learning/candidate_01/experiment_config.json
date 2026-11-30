@@ -1,0 +1,21 @@
+{
+  "method": "q_learning",
+  "rl_config": {
+    "gamma": 0.95,
+    "q_learning_alpha": 0.1,
+    "epsilon_start": 1.0,
+    "epsilon_min": 0.05,
+    "epsilon_decay": 0.9995,
+    "reinforce_alpha": 0.01,
+    "training_episodes": 10000,
+    "value_iteration_tolerance": 1e-05,
+    "random_seed": 42
+  },
+  "seeds": [
+    45,
+    46,
+    47
+  ],
+  "episodes": 10000,
+  "evaluation_episodes": 100
+}

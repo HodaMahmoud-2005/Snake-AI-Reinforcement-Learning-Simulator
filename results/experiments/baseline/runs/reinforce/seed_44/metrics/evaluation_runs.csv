@@ -1,0 +1,3 @@
+method,run,training_seed,episodes,mean_total_reward,win_rate,mean_apples,mean_winning_steps,training_seconds,policy_mode,mean_discounted_return,mean_steps,collision_rate,truncation_rate,reward_std,min_reward,max_reward,evaluation_seconds,environment_interactions
+reinforce,3,44,100,120.0,1.0,3.0,13.0,1.6577073999796994,greedy,67.76394719301776,13.0,0.0,0.0,0.0,120.0,120.0,0.005827000131830573,1300
+reinforce,3,44,100,118.74,0.99,2.99,13.0,1.6577073999796994,stochastic,67.06147907905633,12.96,0.01,0.0,12.6,-6.0,120.0,0.009305799729190767,1296

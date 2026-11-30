@@ -1,0 +1,4 @@
+method,seed,episodes,total_elapsed_seconds,planning_seconds,planning_sweeps,environment_interactions,mean_reward,mean_discounted_return,win_rate,mean_apples,mean_steps,final_window_win_rate,first_win_episode,first_win_interactions
+q_learning,45,10000,0.6919462999794632,0,0,99296,38.5901,19.004018418456205,0.4023,1.786,9.9296,0.61,1393,6797
+q_learning,46,10000,0.6968607000308111,0,0,98586,38.2408,18.819923455657246,0.3996,1.777,9.8586,0.56,1122,5105
+q_learning,47,10000,0.6961952000274323,0,0,101354,39.0017,19.171096082580966,0.4071,1.7902,10.1354,0.62,1243,6287
