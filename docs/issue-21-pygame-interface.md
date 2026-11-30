@@ -88,3 +88,11 @@ The native Windows window was opened and visually checked for the title, uploade
 - [`caf179a`](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/caf179a) added the Pygame renderer, saved-policy playback, and UI tests.
 - [`6666c5b`](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/6666c5b) added the branding, logo, licensed font, and directional eyes.
 - The test results, native screenshot, and confirmed manual demo provide evidence for the team contribution record.
+
+## Load an experiment seed
+
+```powershell
+python main.py --experiment-dir results/experiments/benchmark/tuned --seed 48
+```
+
+The renderer loads each algorithm from its own run directory and uses the existing greedy playback controls.

@@ -19,3 +19,7 @@ Per run: mean total reward, win rate, mean apples, mean steps of winning episode
 
 ## Planning vs sampled learning, and the time limit
 Value Iteration uses the full transition model and zero gameplay episodes (time = total planning time). Q-Learning/REINFORCE learn from sampled episodes only. Times are not equal-work. VI solves the uncapped MDP; evaluation applies the 60-step truncation (no penalty) to every method.
+
+## Experiment evaluation
+
+The unified experiment runner evaluates Value Iteration and Q-Learning greedily, and records separate greedy and stochastic REINFORCE rows. Stochastic evaluation draws from the fixed Softmax distribution with its own seeded generator. All three reuse the approved start schedule, currently one deterministic state. Across-seed variability describes independent training runs. Success, full and discounted rewards, apples, steps, collisions, truncations, runtime and environment interactions are recorded. Value Iteration plans on the uncapped model while REINFORCE updates from finite sampled episodes. The legacy evaluation CLI retains its greedy protocol. See [Experiment pipeline](experiment_pipeline.md).

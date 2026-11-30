@@ -53,11 +53,12 @@ ACCENT = "#A6EAC6"
 class DemoSession:
     """Track playback and delegate all game state changes to SnakeEnv."""
 
-    def __init__(self, env, model_dir, *, steps_per_second=5):
+    def __init__(self, env, model_dir, *, steps_per_second=5, experiment_seed=None):
         if not steps_per_second > 0:
             raise ValueError("steps_per_second must be positive")
         self.env = env
         self.model_dir = Path(model_dir)
+        self.experiment_seed = experiment_seed
         self.algorithm = "value_iteration"
         self.step_interval = 1000 / steps_per_second
         self.reset()
@@ -87,7 +88,10 @@ class DemoSession:
             self.reset()
 
         label, policy_type = ALGORITHMS[self.algorithm]
-        path = self.model_dir / f"{self.algorithm}.json"
+        directory = self.model_dir
+        if self.experiment_seed is not None:
+            directory = directory / "runs" / self.algorithm / f"seed_{self.experiment_seed}" / "models"
+        path = directory / f"{self.algorithm}.json"
         try:
             policy = load_model(
                 path, game_config=self.env.config, reward_config=self.env.rewards
@@ -277,11 +281,14 @@ def run_demo(
     env=None,
     frames_per_second=60,
     steps_per_second=5,
+    experiment_seed=None,
 ):
     """Run the optional Pygame window and return when the player closes it."""
     if env is None:
         env = SnakeEnv()
-    session = DemoSession(env, model_dir, steps_per_second=steps_per_second)
+    session = DemoSession(
+        env, model_dir, steps_per_second=steps_per_second, experiment_seed=experiment_seed
+    )
     try:
         pygame.display.init()
         pygame.font.init()
@@ -306,11 +313,16 @@ def run_demo(
         env.close()
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Play trained Snake policies in Pygame.")
-    parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR)
-    args = parser.parse_args()
-    run_demo(args.model_dir)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--model-dir", type=Path)
+    source.add_argument("--experiment-dir", type=Path, help="An experiment or benchmark variant directory")
+    parser.add_argument("--seed", type=int, help="Training seed for models in --experiment-dir")
+    args = parser.parse_args(argv)
+    if (args.experiment_dir is None) != (args.seed is None):
+        parser.error("--experiment-dir and --seed must be provided together")
+    run_demo(args.experiment_dir or args.model_dir or DEFAULT_MODEL_DIR, experiment_seed=args.seed)
 
 
 if __name__ == "__main__":

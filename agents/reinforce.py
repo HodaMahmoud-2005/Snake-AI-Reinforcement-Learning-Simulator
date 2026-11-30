@@ -7,7 +7,7 @@ SNAKE-17: REINFORCE policy-gradient updates.
 
 import random
 from dataclasses import dataclass
-from math import exp, isfinite
+from math import exp, isfinite, log
 
 from configs.settings import RL_CONFIG, Action
 from environment.game import SnakeState
@@ -190,6 +190,8 @@ class EpisodeLog:
     termination_reason: str | None
     states_updated: int
     gradient_norm: float
+    discounted_return: float = 0.0
+    policy_entropy: float = 0.0
 
 
 def compute_episode_gradients(
@@ -239,6 +241,10 @@ def reinforce_update(
     returns = discounted_returns(trajectory.rewards, gamma)
     grads = compute_episode_gradients(policy, trajectory, returns, gamma)
 
+    entropy = {
+        state: -sum(p * log(p) for p in policy.probabilities(state) if p > 0)
+        for state in grads
+    }
     norm_sq = 0.0
     for state, grad in grads.items():
         logits = policy.logits_for(state)
@@ -255,6 +261,9 @@ def reinforce_update(
         termination_reason=trajectory.termination_reason,
         states_updated=len(grads),
         gradient_norm=norm_sq ** 0.5,
+        discounted_return=returns[0] if returns else 0.0,
+        policy_entropy=(sum(entropy[state] for state in trajectory.states) / len(trajectory)
+                        if trajectory.states else 0.0),
     )
 
 

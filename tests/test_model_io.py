@@ -155,3 +155,14 @@ def test_metadata_round_trip_for_all_algorithms(tmp_path):
     assert loaded_value == value_policy
     assert value_metadata == metadata
     assert value_parameters["tolerance"] > 0
+
+@pytest.mark.parametrize("coordinate", [-1, 5, 1.25, True])
+def test_rejects_invalid_state_coordinates(tmp_path, coordinate):
+    agent = QLearningAgent()
+    agent.values_for(sample_state())
+    path = save_q_learning_agent(agent, tmp_path / "bad_coordinate.json")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["entries"][0]["state"]["body"][0][0] = coordinate
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="SnakeState"):
+        load_q_learning_agent(path)

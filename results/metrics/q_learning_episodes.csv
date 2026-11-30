@@ -1,3 +1,0 @@
-method,episode,seed,initial_state_index,episode_return,steps,apples,success,terminated,truncated,elapsed_seconds
-q_learning,1,42,0,-20.0,1,0,False,True,False,4.770001396536827e-05
-q_learning,2,42,0,-20.0,1,0,False,True,False,3.100000321865082e-05

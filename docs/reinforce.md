@@ -75,3 +75,7 @@ Evidence: paste the pytest output into the PR description. Peer review and contr
 - No baseline, so high variance (section 5).
 - `train_reinforce` returns per-episode logs only. Plotting (SNAKE-18) and the unified pipeline (SNAKE-13) consume them.
 - Persistence of logits is SNAKE-14's job; `policy.logits` is a plain `dict[SnakeState, list[float]]`.
+
+## Experiment diagnostics
+
+Each episode logs the length-weighted mean policy entropy over visited states in nats, measured from the fixed pre-update policy, as well as the accumulated gradient L2 norm, updated states, learned states, and the sampled discounted episode return. The search compares vanilla REINFORCE learning rates, with stochastic evaluation as its selection policy. See [Experiment pipeline](experiment_pipeline.md).

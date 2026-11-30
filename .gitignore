@@ -28,7 +28,6 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 .ipynb_checkpoints/
-
 # ==============================
 # IDE and editor settings
 # ==============================
@@ -54,7 +53,7 @@ desktop.ini
 *~
 temp/
 tmp/
-
+.pytest_tmp_new/
 # ==============================
 # Local secrets and settings
 # ==============================
@@ -79,3 +78,6 @@ dist/
 
 # Saved trained models
 models/
+
+# Local experiment runs and their per-seed artifacts
+/results/experiments/

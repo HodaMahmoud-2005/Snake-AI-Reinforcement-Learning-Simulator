@@ -6,7 +6,7 @@ Protocol (identical for every algorithm)
   ``e`` always starts from ``start_states[e % len(start_states)]``.
 * ``runs`` independent training runs per method (default 5). Run ``k`` trains
   with seed ``base_seed + k``. Each trained model is evaluated on ``episodes``
-  held-out episodes (default 100). Hyperparameters come from ``configs.settings``
+  scheduled episodes (default 100). Hyperparameters come from ``configs.settings``
   and are not tuned here.
 * Models are trained through ``training.train.run_training``, saved and then
   reloaded with the shared ``training.model_io`` loader; the *loaded* model is
@@ -35,7 +35,7 @@ Time-limit difference
 Value Iteration solves the uncapped discounted MDP, while evaluation (like
 training) applies the live 60-step truncation outside the state. Q-Learning and
 REINFORCE are trained under the cap but cannot observe the remaining steps, so
-all three optimise an uncapped objective. Truncation adds no reward penalty.
+REINFORCE uses finite sampled returns. Truncation adds no reward penalty.
 
 Statistics
 ----------
@@ -54,14 +54,16 @@ from __future__ import annotations
 
 import argparse
 import csv
+import random
 import statistics
+import time
 import tempfile
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Callable
 
 from agents.value_iteration import select_action
-from configs.settings import GAME_CONFIG, REWARD_CONFIG, RL_CONFIG, GameConfig, RewardConfig
+from configs.settings import Action, GAME_CONFIG, REWARD_CONFIG, RL_CONFIG, GameConfig, RewardConfig
 from environment.game import SnakeState
 from environment.snake_env import SnakeEnv
 from training.model_io import (
@@ -95,6 +97,9 @@ class EpisodeRecord:
     terminated: bool
     truncated: bool
     termination_reason: str
+    policy_mode: str = 'greedy'
+    discounted_return: float = 0.0
+    elapsed_seconds: float = field(default=0.0, compare=False)
 
 
 @dataclass(frozen=True)
@@ -108,6 +113,16 @@ class RunRecord:
     mean_apples: float
     mean_winning_steps: float | None
     training_seconds: float
+    policy_mode: str = "greedy"
+    mean_discounted_return: float = 0.0
+    mean_steps: float = 0.0
+    collision_rate: float = 0.0
+    truncation_rate: float = 0.0
+    reward_std: float = 0.0
+    min_reward: float = 0.0
+    max_reward: float = 0.0
+    evaluation_seconds: float = field(default=0.0, compare=False)
+    environment_interactions: int = 0
 
 
 @dataclass
@@ -130,6 +145,16 @@ def make_greedy_selector(model) -> Callable[[SnakeState], object]:
     raise TypeError("model must be a policy dictionary or provide greedy_action().")
 
 
+def make_stochastic_selector(policy, seed: int):
+    """Sample with an evaluation-local PRNG and read-only probabilities."""
+    rng = random.Random(seed)
+
+    def select(state):
+        return rng.choices(tuple(Action), weights=policy.probabilities(state), k=1)[0]
+
+    return select
+
+
 # ==================================================
 # Episode evaluation
 # ==================================================
@@ -143,8 +168,10 @@ def evaluate_policy(
     episodes: int = DEFAULT_EPISODES,
     config: GameConfig = GAME_CONFIG,
     rewards: RewardConfig = REWARD_CONFIG,
+    gamma: float = RL_CONFIG.gamma,
+    policy_mode: str = "greedy",
 ) -> list[EpisodeRecord]:
-    """Play held-out episodes with a fixed greedy selector."""
+    """Play scheduled episodes using a fixed policy."""
     if type(episodes) is not int or episodes < 1:
         raise ValueError("episodes must be a positive integer.")
     if not config.start_states:
@@ -155,11 +182,15 @@ def evaluate_policy(
     records = []
     try:
         for episode in range(episodes):
+            started = time.perf_counter()
+            discounted_return, discount = 0.0, 1.0
             start_index = episode % schedule
             state, _ = env.reset(start_index=start_index)
             info = {}
             while not env.done:
-                state, _, _, _, info = env.step(selector(state))
+                state, reward, _, _, info = env.step(selector(state))
+                discounted_return += discount * reward
+                discount *= gamma
             records.append(
                 EpisodeRecord(
                     method=method,
@@ -174,6 +205,8 @@ def evaluate_policy(
                     terminated=bool(info["terminated"]),
                     truncated=bool(info["truncated"]),
                     termination_reason=str(info["termination_reason"]),
+                    policy_mode=policy_mode, discounted_return=discounted_return,
+                    elapsed_seconds=time.perf_counter() - started,
                 )
             )
     finally:
@@ -204,6 +237,7 @@ def summarize_run(
         raise ValueError("records must not be empty.")
     first = records[0]
     wins = [r.steps for r in records if r.success]
+    rewards = [r.total_reward for r in records]
     return RunRecord(
         method=first.method,
         run=first.run,
@@ -214,6 +248,14 @@ def summarize_run(
         mean_apples=_mean([r.apples for r in records]),
         mean_winning_steps=_mean(wins),
         training_seconds=float(training_seconds),
+        policy_mode=first.policy_mode,
+        mean_discounted_return=_mean([r.discounted_return for r in records]),
+        mean_steps=_mean([r.steps for r in records]),
+        collision_rate=_mean([r.terminated and not r.success for r in records]),
+        truncation_rate=_mean([r.truncated for r in records]),
+        reward_std=_std(rewards), min_reward=min(rewards), max_reward=max(rewards),
+        evaluation_seconds=sum(r.elapsed_seconds for r in records),
+        environment_interactions=sum(r.steps for r in records),
     )
 
 
@@ -222,7 +264,9 @@ SUMMARY_METRICS = (
     "win_rate",
     "mean_apples",
     "mean_winning_steps",
-    "training_seconds",
+    "training_seconds", "mean_discounted_return", "mean_steps", "collision_rate",
+    "truncation_rate", "reward_std", "min_reward", "max_reward",
+    "evaluation_seconds", "environment_interactions",
 )
 
 
@@ -232,6 +276,7 @@ def summarize_method(runs: list[RunRecord]) -> dict:
         raise ValueError("runs must not be empty.")
     row = {
         "method": runs[0].method,
+        "policy_mode": runs[0].policy_mode,
         "runs": len(runs),
         "episodes_per_run": runs[0].episodes,
     }
@@ -365,7 +410,7 @@ def _write_csv(path: Path, rows: list[dict], fields_: list[str]) -> None:
 
 
 SUMMARY_FIELDS = (
-    ["method", "runs", "episodes_per_run", "training_episodes"]
+    ["method", "policy_mode", "runs", "episodes_per_run", "training_episodes"]
     + [f"{m}_{s}" for m in SUMMARY_METRICS for s in ("mean", "std")]
     + ["runs_with_wins"]
 )
