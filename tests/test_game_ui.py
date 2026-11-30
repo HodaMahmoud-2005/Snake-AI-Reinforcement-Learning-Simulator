@@ -15,11 +15,14 @@ from training.model_io import (
     save_value_iteration_policy,
 )
 from visualization.renderer import (
+    ASSETS_DIR,
     BODY,
     CELL,
+    EYE_WHITE,
     FOOD,
     HEAD,
     OBSTACLE,
+    PUPIL,
     WINDOW_SIZE,
     DemoSession,
     DemoView,
@@ -98,6 +101,9 @@ def test_rendering_uses_the_real_board_and_does_not_step(saved_policies, display
     assert display.get_at((123, 172)) == pygame.Color(CELL)
     assert display.get_at((203, 252)) == pygame.Color(OBSTACLE)
     assert display.get_at((203, 332)) == pygame.Color(HEAD)
+    assert display.get_at((223, 318)) == pygame.Color(PUPIL)
+    assert display.get_at((223, 346)) == pygame.Color(PUPIL)
+    assert display.get_at((215, 318)) == pygame.Color(EYE_WHITE)
     assert display.get_at((123, 332)) == pygame.Color(BODY)
     assert display.get_at((363, 172)) == pygame.Color(FOOD)
 
@@ -106,6 +112,28 @@ def test_rendering_uses_the_real_board_and_does_not_step(saved_policies, display
     assert display.get_at((283, 332)) == pygame.Color(HEAD)
     assert display.get_at((203, 332)) == pygame.Color(BODY)
     assert display.get_at((123, 332)) == pygame.Color(CELL)
+
+    session.advance(100)
+    view.draw(display, session)
+    assert display.get_at((283, 252)) == pygame.Color(HEAD)
+    assert display.get_at((269, 232)) == pygame.Color(PUPIL)
+    assert display.get_at((297, 232)) == pygame.Color(PUPIL)
+
+
+def test_branding_loads_bundled_assets_and_fits_header(tmp_path, display):
+    session = DemoSession(SnakeEnv(), tmp_path)
+    view = DemoView()
+    view.draw(display, session)
+
+    logo = pygame.image.load(ASSETS_DIR / "logo.png")
+    expected_logo = pygame.transform.smoothscale(logo, (52, 52))
+    displayed_logo = display.subsurface((24, 11, 52, 52))
+    assert pygame.image.tobytes(displayed_logo, "RGB") == pygame.image.tobytes(expected_logo, "RGB")
+
+    bundled_font = pygame.font.Font(ASSETS_DIR / "fonts" / "PixelifySans.ttf", 34)
+    assert view.title.get_size() == bundled_font.size("My starving snake")
+    assert 88 + view.title.get_width() < 570
+    assert view.status_font.size("Obstacle collision")[0] <= 292
 
 
 def test_keyboard_controls_pause_resume_and_reset(saved_policies, display):
@@ -210,6 +238,11 @@ def test_reports_loss_and_time_limit(tmp_path, action, status, reward):
 
 def test_demo_window_exits_on_quit(tmp_path, monkeypatch):
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
-    monkeypatch.setattr(pygame.event, "get", lambda: [pygame.event.Event(pygame.QUIT)])
+
+    def quit_event():
+        assert pygame.display.get_caption()[0] == "My starving snake"
+        return [pygame.event.Event(pygame.QUIT)]
+
+    monkeypatch.setattr(pygame.event, "get", quit_event)
     run_demo(tmp_path)
     assert not pygame.display.get_init()

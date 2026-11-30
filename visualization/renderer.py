@@ -14,10 +14,14 @@ from agents.q_learning import QLearningAgent
 from agents.reinforce import SoftmaxPolicy
 from agents.value_iteration import select_action
 from environment import SnakeEnv
+from environment.game import DIRECTION_VECTORS
 from training.model_io import load_model
 
 
-DEFAULT_MODEL_DIR = Path(__file__).resolve().parents[1] / "models"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_MODEL_DIR = PROJECT_ROOT / "models"
+ASSETS_DIR = PROJECT_ROOT / "assets"
+TITLE = "My starving snake"
 ALGORITHMS = {
     "value_iteration": ("Value Iteration", dict),
     "q_learning": ("Q-Learning", QLearningAgent),
@@ -37,7 +41,9 @@ PANEL = "#192630"
 CELL = "#253744"
 OBSTACLE = "#91A1AC"
 BODY = "#42AD82"
-HEAD = "#A6EAC6"
+HEAD = "#78D943"
+EYE_WHITE = "#F5F9E8"
+PUPIL = "#152216"
 FOOD = "#FF9B78"
 TEXT = "#F1F6F5"
 MUTED = "#B3C4CE"
@@ -127,9 +133,14 @@ class DemoView:
     """Draw the environment and route mouse and keyboard controls."""
 
     def __init__(self):
-        self.title_font = pygame.font.SysFont("segoeui", 32, bold=True)
-        self.font = pygame.font.SysFont("segoeui", 20)
-        self.small_font = pygame.font.SysFont("segoeui", 15)
+        font_path = ASSETS_DIR / "fonts" / "PixelifySans.ttf"
+        self.title_font = pygame.font.Font(font_path, 34)
+        self.status_font = pygame.font.Font(font_path, 28)
+        self.font = pygame.font.Font(font_path, 20)
+        self.small_font = pygame.font.Font(font_path, 15)
+        logo = pygame.image.load(ASSETS_DIR / "logo.png")
+        self.logo = pygame.transform.smoothscale(logo, (52, 52))
+        self.title = self.title_font.render(TITLE, True, TEXT)
         self.algorithm_buttons = {
             algorithm: pygame.Rect(24 + index * 181, 75, 173, 40)
             for index, algorithm in enumerate(ALGORITHMS)
@@ -175,6 +186,24 @@ class DemoView:
         text = self.font.render(label, True, color)
         surface.blit(text, text.get_rect(center=bounds.center))
 
+    def _head(self, surface, bounds, direction):
+        pygame.draw.rect(surface, HEAD, bounds, border_radius=10)
+        dx, dy = DIRECTION_VECTORS[direction]
+        forward = bounds.width // 4
+        spacing = bounds.width // 5
+        eye_size = max(1, bounds.width // 5)
+        pupil_size = max(1, eye_size // 2)
+        for side in (-spacing, spacing):
+            eye = pygame.Rect(0, 0, eye_size, eye_size)
+            eye.center = (
+                bounds.centerx + dx * forward - dy * side,
+                bounds.centery + dy * forward + dx * side,
+            )
+            pupil = pygame.Rect(0, 0, pupil_size, pupil_size)
+            pupil.center = (eye.centerx + dx * (eye_size // 5), eye.centery + dy * (eye_size // 5))
+            pygame.draw.rect(surface, EYE_WHITE, eye)
+            pygame.draw.rect(surface, PUPIL, pupil)
+
     def _board(self, surface, env):
         config = env.config
         state = env.get_state()
@@ -193,20 +222,22 @@ class DemoView:
             pygame.draw.rect(surface, OBSTACLE, cell_bounds(position).inflate(-10, -10), border_radius=7)
         for position in state.body[1:]:
             pygame.draw.rect(surface, BODY, cell_bounds(position).inflate(-8, -8), border_radius=10)
-        pygame.draw.rect(surface, HEAD, cell_bounds(state.head).inflate(-8, -8), border_radius=10)
+        self._head(surface, cell_bounds(state.head).inflate(-8, -8), state.direction)
         if state.food is not None:
             pygame.draw.circle(surface, FOOD, cell_bounds(state.food).center, max(1, cell_size // 5))
 
     def draw(self, surface, session):
         surface.fill(BACKGROUND)
-        self._text(surface, "Snake policy demo", (24, 19), font=self.title_font)
+        logo_bounds = self.logo.get_rect(topleft=(24, 11))
+        surface.blit(self.logo, logo_bounds)
+        surface.blit(self.title, self.title.get_rect(midleft=(88, logo_bounds.centery)))
         for algorithm, bounds in self.algorithm_buttons.items():
             label, _ = ALGORITHMS[algorithm]
             self._button(surface, bounds, label, selected=algorithm == session.algorithm)
         self._board(surface, session.env)
 
         pygame.draw.rect(surface, PANEL, (570, 75, 326, 457), border_radius=12)
-        self._text(surface, session.status, (586, 94), font=self.title_font, color=ACCENT)
+        self._text(surface, session.status, (586, 94), font=self.status_font, color=ACCENT)
         metrics = (
             ("Score", session.env.score),
             ("Apples collected", session.env.score),
@@ -255,8 +286,9 @@ def run_demo(
         pygame.display.init()
         pygame.font.init()
         surface = pygame.display.set_mode(WINDOW_SIZE)
-        pygame.display.set_caption("Snake policy demo")
         view = DemoView()
+        pygame.display.set_caption(TITLE)
+        pygame.display.set_icon(view.logo)
         clock = pygame.time.Clock()
         while True:
             session.advance(clock.tick(frames_per_second))
