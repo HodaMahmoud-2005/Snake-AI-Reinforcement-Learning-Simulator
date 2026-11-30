@@ -1,10 +1,15 @@
 """Tests for training and planning convergence plots."""
 
+import errno
+
 import pytest
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 from PIL import Image
 
 from training.train import run_training
 from visualization.plots import (
+    _save_png,
     _training_figure,
     _value_iteration_figure,
     generate_training_plots,
@@ -65,6 +70,9 @@ def test_exports_two_readable_pngs_from_trainer_csvs(tmp_path):
         run_training(method, episodes=3, output_dir=metrics_dir)
 
     paths = generate_training_plots(metrics_dir, output_dir, window=2)
+    original = paths[0].read_bytes()
+    assert generate_training_plots(metrics_dir, output_dir, window=1) == paths
+    assert paths[0].read_bytes() != original
 
     assert paths == (
         output_dir / "training_learning_curves.png",
@@ -77,6 +85,23 @@ def test_exports_two_readable_pngs_from_trainer_csvs(tmp_path):
             assert image.width >= 1000
             assert image.height >= 800
             image.verify()
+
+
+def test_failed_png_write_preserves_existing_file(tmp_path, monkeypatch):
+    path = tmp_path / "training_learning_curves.png"
+    path.write_bytes(b"original image")
+
+    def fail_during_write(canvas, file, **kwargs):
+        file.write(b"incomplete image")
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(FigureCanvasAgg, "print_figure", fail_during_write)
+
+    with pytest.raises(OSError, match="Invalid argument"):
+        _save_png(Figure(), path)
+
+    assert path.read_bytes() == b"original image"
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_invalid_window_is_reported_before_reading_csvs(tmp_path):

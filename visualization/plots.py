@@ -11,6 +11,7 @@ import argparse
 import csv
 from collections import deque
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
@@ -131,6 +132,25 @@ def _value_iteration_figure(metrics_dir):
     return figure
 
 
+def _save_png(figure, path):
+    # Render before replacing the destination, and close the handle before
+    # renaming the temporary file on Windows.
+    file = NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False)
+    temporary_path = Path(file.name)
+    try:
+        with file:
+            FigureCanvasAgg(figure).print_figure(file, format="png", dpi=200)
+        try:
+            temporary_path.replace(path)
+        except OSError as error:
+            raise OSError(
+                f"Could not replace {path}: {error.strerror or error}. "
+                "Close any app holding the file or choose another --output-dir."
+            ) from error
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 def generate_training_plots(metrics_dir=METRICS_DIR, output_dir=FIGURES_DIR, *, window=100):
     """Read one CSV per method and return the paths of the two exported PNGs."""
     if type(window) is not int or window < 1:
@@ -144,8 +164,8 @@ def generate_training_plots(metrics_dir=METRICS_DIR, output_dir=FIGURES_DIR, *, 
     output_dir.mkdir(parents=True, exist_ok=True)
     training_path = output_dir / "training_learning_curves.png"
     planning_path = output_dir / "value_iteration_convergence.png"
-    FigureCanvasAgg(training).print_figure(training_path, dpi=200)
-    FigureCanvasAgg(value_iteration).print_figure(planning_path, dpi=200)
+    _save_png(training, training_path)
+    _save_png(value_iteration, planning_path)
     return training_path, planning_path
 
 
