@@ -25,6 +25,9 @@ class QLearningEpisodeLog:
     termination_reason: str | None
     q_updates: int
     epsilon: float
+    discounted_return: float = 0.0
+    mean_abs_td_error: float = 0.0
+    max_abs_td_error: float = 0.0
 
 
 class QLearningAgent:
@@ -56,6 +59,7 @@ class QLearningAgent:
         if epsilon_min > epsilon:
             raise ValueError("epsilon_min cannot exceed epsilon.")
 
+        self.last_td_error = 0.0
         self.alpha = float(alpha)
         self.gamma = float(gamma)
         self.epsilon = float(epsilon)
@@ -183,7 +187,8 @@ class QLearningAgent:
             next_values = self.peek_values(next_state)
             target = float(reward) + self.gamma * max(next_values)
 
-        new_value = old_value + self.alpha * (target - old_value)
+        self.last_td_error = target - old_value
+        new_value = old_value + self.alpha * self.last_td_error
         values[action_index] = new_value
 
         return new_value
@@ -232,6 +237,9 @@ def train_q_learning(
         episode_epsilon = agent.epsilon
         q_updates = 0
         final_info = {}
+        discounted_return = 0.0
+        discount = 1.0
+        td_sum = td_max = 0.0
 
         while not env.done:
             action = agent.select_action(state, explore=True)
@@ -249,6 +257,11 @@ def train_q_learning(
                 truncated=truncated,
             )
 
+            discounted_return += discount * reward
+            discount *= agent.gamma
+            abs_error = abs(agent.last_td_error)
+            td_sum += abs_error
+            td_max = max(td_max, abs_error)
             q_updates += 1
             state = next_state
 
@@ -262,6 +275,9 @@ def train_q_learning(
                 termination_reason=final_info["termination_reason"],
                 q_updates=q_updates,
                 epsilon=episode_epsilon,
+                discounted_return=discounted_return,
+                mean_abs_td_error=td_sum / q_updates,
+                max_abs_td_error=td_max,
             )
         )
 

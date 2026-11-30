@@ -39,10 +39,32 @@ On Windows, the export writes each PNG to a temporary file in the destination di
 
 Both commands to generate the figures above ran successfully on Windows. The default command replaced the existing figures, and the preview command produced two readable PNGs. Mohamed (`@vexon-016`) confirmed successful manual plot testing. The export tests reproduce an `Errno 22` during writing and check that the existing file survives.
 
-The checked-in example contains **two episodes per learning algorithm**. Every recorded episode ended without a win or an apple, so success and apples overlap at zero. These sample curves are suitable for verifying plot generation. Longer training runs are needed to assess learning trends, and held-out evaluation is needed to compare the final policies. The tracked Value Iteration residual reaches zero at sweep 18 on the default planning problem.
+The checked-in example contains **two episodes per learning algorithm**. Every recorded episode ended without a win or an apple, so success and apples overlap at zero. These sample curves are suitable for verifying plot generation. The full-length experiments now assess learning trends and compare final policies on the approved schedule. The tracked Value Iteration residual reaches zero at sweep 18 on the default planning problem.
 
 ## Contribution evidence
 
 - [`e2258bf`](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/e2258bf) added the plotting workflow, PNG exports, and tests.
 - [`3dbe76d`](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/3dbe76d) added safe PNG replacement and its regression test.
 - The relative figure links, Windows commands, and verified test results above support the team contribution record.
+
+## Isolated experiment figures
+
+Experiment plots use the same trailing mean, computed for each seed before pointwise averaging. Shading shows one sample standard deviation across aligned training seeds. Training, evaluation, and Bellman residuals have separate figures. Smoke curves are labeled and short budgets trigger a warning when they are shorter than the smoothing window. The experiment plot command regenerates figures from CSVs in the selected experiment. See [Experiment pipeline](experiment_pipeline.md).
+
+### Evaluation variability and paired rewards
+
+`seed_variability.png` reads the sample standard deviations in each experiment's
+`evaluation_summary.csv` for win rate, discounted return, total reward, and
+episode length. Each panel starts at zero. A colored dot and a numeric label
+mark a measured zero. `N/A` indicates a missing value or fewer than two seed
+runs. An all-zero panel displays only the zero tick.
+
+`baseline_vs_tuned.png` reads `comparison_summary.csv`. The upper panel shows
+paired baseline and tuned mean evaluation rewards. The lower panel shows the
+recorded tuned-minus-baseline differences, with a zero reference line and
+labels for every difference. Each method and policy mode has its own group.
+The benchmark manifest records the defaults and selected overrides used for
+that run. The chart annotates matching hyperparameters when those values agree.
+
+See the [benchmark comparison](../results/experiments/benchmark/figures/baseline_vs_tuned.png)
+and the [benchmark tuned seed variability](../results/experiments/benchmark/tuned/figures/seed_variability.png).

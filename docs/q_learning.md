@@ -72,3 +72,7 @@ python -m pytest -q
 
 The focused tests cover hand-calculated ordinary and terminal TD updates, epsilon behavior, decay limits, unseen states, and the distinction between truncation and true termination.
 
+
+## Experiment diagnostics
+
+The experiment logs include the epsilon used during the episode, Q-table size, update count, and mean and maximum absolute TD error in reward units. They also record the discounted sampled return. The tuning search varied alpha, epsilon decay and the epsilon floor and retained the original settings on a tie. Greedy evaluation keeps deterministic action order. See [Experiment pipeline](experiment_pipeline.md).

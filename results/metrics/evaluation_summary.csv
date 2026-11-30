@@ -1,4 +1,0 @@
-method,runs,episodes_per_run,training_episodes,mean_total_reward_mean,mean_total_reward_std,win_rate_mean,win_rate_std,mean_apples_mean,mean_apples_std,mean_winning_steps_mean,mean_winning_steps_std,training_seconds_mean,training_seconds_std,runs_with_wins
-value_iteration,5,100,0,120.0,0.0,1.0,0.0,3.0,0.0,13.0,0.0,0.03334031999693252,0.00999974928565452,5
-q_learning,5,100,10000,120.0,0.0,1.0,0.0,3.0,0.0,13.0,0.0,1.4351070799923036,0.7037899090651535,5
-reinforce,5,100,10000,119.6,0.8944271909999159,1.0,0.0,3.0,0.0,13.4,0.8944271909999159,1.4967885399935767,0.07035973895867545,5

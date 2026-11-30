@@ -107,6 +107,16 @@ class RLConfig:
 # Default configurations
 # ==================================================
 
+@dataclass(frozen=True)
+class ExperimentConfig:
+    evaluation_episodes: int = 100
+    seeds: tuple[int, ...] = (42, 43, 44)
+    max_iterations: int = 10_000
+    progress_every: int = 500
+    moving_average: int = 100
+
+
+EXPERIMENT_CONFIG = ExperimentConfig()
 GAME_CONFIG = GameConfig()
 REWARD_CONFIG = RewardConfig()
 RL_CONFIG = RLConfig()

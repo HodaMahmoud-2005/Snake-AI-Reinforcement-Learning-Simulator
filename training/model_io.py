@@ -7,6 +7,7 @@ import math
 from dataclasses import asdict, is_dataclass
 from enum import Enum
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from configs.settings import (
@@ -38,27 +39,36 @@ def _encode(value: Any) -> Any:
     raise TypeError(f"Unsupported serialized value: {type(value).__name__}")
 
 
-def _decode_state(data: dict) -> SnakeState:
-    try:
-        body = tuple(tuple(int(coord) for coord in point) for point in data["body"])
-        food_data = data["food"]
-        food = None if food_data is None else tuple(int(coord) for coord in food_data)
-        if not body or any(len(point) != 2 for point in body):
+def _decode_state(data: dict, config: GameConfig) -> SnakeState:
+    def point(value):
+        if (not isinstance(value, list) or len(value) != 2
+                or any(type(coord) is not int for coord in value)):
             raise ValueError
-        if food is not None and len(food) != 2:
+        x, y = value
+        if not (0 <= x < config.grid_width and 0 <= y < config.grid_height):
+            raise ValueError
+        return x, y
+
+    try:
+        body = tuple(point(value) for value in data["body"])
+        food_data = data["food"]
+        food = None if food_data is None else point(food_data)
+        if not body or len(set(body)) != len(body):
             raise ValueError
         return SnakeState(body=body, food=food)
     except (KeyError, TypeError, ValueError):
         raise ValueError("Invalid serialized SnakeState.") from None
 
 
-def _state_to_data(state: SnakeState) -> dict:
+def _state_to_data(state: SnakeState, config: GameConfig) -> dict:
     if not isinstance(state, SnakeState):
         raise TypeError("Policy keys must be SnakeState instances.")
-    return {
+    data = {
         "body": [list(point) for point in state.body],
         "food": None if state.food is None else list(state.food),
     }
+    _decode_state(data, config)
+    return data
 
 
 def _config_data(game_config, reward_config, rl_config) -> dict:
@@ -75,6 +85,7 @@ def _write(path, algorithm, config, parameters, entries, seed, metadata):
     payload = {
         "schema_version": SCHEMA_VERSION,
         "algorithm": algorithm,
+        "artifact_type": "inference",
         "configuration": config,
         "parameters": _encode(parameters),
         "seed": seed,
@@ -83,10 +94,17 @@ def _write(path, algorithm, config, parameters, entries, seed, metadata):
     }
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False),
-        encoding="utf-8",
+    content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
+    temporary_file = NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=destination.parent, suffix=".tmp", delete=False
     )
+    temporary_path = Path(temporary_file.name)
+    try:
+        with temporary_file:
+            temporary_file.write(content)
+        temporary_path.replace(destination)
+    finally:
+        temporary_path.unlink(missing_ok=True)
     return destination
 
 
@@ -98,7 +116,7 @@ def _read(path, expected_algorithm, game_config, reward_config, rl_config):
 
     if not isinstance(payload, dict):
         raise ValueError("Invalid model document.")
-    if payload.get("schema_version") != SCHEMA_VERSION:
+    if type(payload.get("schema_version")) is not int or payload["schema_version"] != SCHEMA_VERSION:
         raise ValueError("Unsupported model schema version.")
     if payload.get("algorithm") != expected_algorithm:
         raise ValueError(
@@ -109,6 +127,13 @@ def _read(path, expected_algorithm, game_config, reward_config, rl_config):
         raise ValueError("Model configuration is incompatible with the requested configuration.")
     if not isinstance(payload.get("entries"), list):
         raise ValueError("Invalid model entries.")
+    if payload.get("artifact_type", "inference") != "inference":
+        raise ValueError("Unsupported model artifact type.")
+    if "seed" not in payload or (payload["seed"] is not None and type(payload["seed"]) is not int):
+        raise ValueError("Invalid model seed.")
+    if not isinstance(payload.get("metadata"), dict):
+        raise ValueError("Invalid model metadata.")
+    _encode(payload)
     if not isinstance(payload.get("parameters"), dict):
         raise ValueError("Invalid model parameters.")
     return payload
@@ -140,7 +165,7 @@ def save_q_learning_agent(
     if not isinstance(agent, QLearningAgent):
         raise TypeError("agent must be a QLearningAgent.")
     entries = [
-        {"state": _state_to_data(state), "values": _validate_vector(values, "Q-values")}
+        {"state": _state_to_data(state, game_config), "values": _validate_vector(values, "Q-values")}
         for state, values in agent.q_table.items()
     ]
     parameters = {
@@ -178,7 +203,7 @@ def load_q_learning_agent(
         )
         table = {}
         for item in payload["entries"]:
-            state = _decode_state(item["state"])
+            state = _decode_state(item["state"], game_config)
             if state in table:
                 raise ValueError("Duplicate state in Q-table.")
             table[state] = _validate_vector(item["values"], "Q-values")
@@ -202,7 +227,7 @@ def save_reinforce_policy(
     if not isinstance(policy, SoftmaxPolicy):
         raise TypeError("policy must be a SoftmaxPolicy.")
     entries = [
-        {"state": _state_to_data(state), "logits": _validate_vector(values, "Logits")}
+        {"state": _state_to_data(state, game_config), "logits": _validate_vector(values, "Logits")}
         for state, values in policy.logits.items()
     ]
     parameters = {
@@ -232,13 +257,16 @@ def load_reinforce_policy(
     payload = _read(path, "reinforce", game_config, reward_config, rl_config)
     params = payload["parameters"]
     try:
+        if (type(params["alpha"]) not in (int, float) or params["alpha"] <= 0
+                or type(params["gamma"]) not in (int, float) or not 0 <= params["gamma"] <= 1):
+            raise ValueError("Invalid REINFORCE alpha or gamma.")
         policy = SoftmaxPolicy(
             seed=payload.get("seed"),
             initial_logit=params["initial_logit"],
         )
         logits = {}
         for item in payload["entries"]:
-            state = _decode_state(item["state"])
+            state = _decode_state(item["state"], game_config)
             if state in logits:
                 raise ValueError("Duplicate state in logits table.")
             logits[state] = _validate_vector(item["logits"], "Logits")
@@ -258,27 +286,33 @@ def save_value_iteration_policy(
     gamma: float = RL_CONFIG.gamma,
     tolerance: float = RL_CONFIG.value_iteration_tolerance,
     metadata: dict | None = None,
+    converged: bool = True,
+    seed: int | None = None,
 ):
+    if converged is not True:
+        raise ValueError("Cannot save a nonconverged Value Iteration policy.")
     if not isinstance(policy, dict):
         raise TypeError("Value Iteration policy must be a dictionary.")
-    if not math.isfinite(gamma) or not 0 <= gamma < 1:
+    if type(gamma) not in (int, float) or not 0 <= gamma < 1:
         raise ValueError("gamma must satisfy 0 <= gamma < 1.")
-    if not math.isfinite(tolerance) or tolerance <= 0:
+    if type(tolerance) not in (int, float) or not math.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("tolerance must be positive and finite.")
     entries = []
     for state, action in policy.items():
         if not isinstance(state, SnakeState):
             raise TypeError("Policy keys must be SnakeState instances.")
         try:
+            if type(action) not in (int, Action):
+                raise ValueError
             action = Action(action)
         except (TypeError, ValueError):
             raise ValueError("Policy contains an invalid action.") from None
-        entries.append({"state": _state_to_data(state), "action": action.name})
+        entries.append({"state": _state_to_data(state, game_config), "action": action.name})
     return _write(
         path, "value_iteration",
         _config_data(game_config, reward_config, rl_config),
         {"gamma": gamma, "tolerance": tolerance},
-        entries, None, metadata,
+        entries, seed, metadata,
     )
 
 
@@ -291,10 +325,16 @@ def load_value_iteration_policy(
     return_metadata: bool = False,
 ):
     payload = _read(path, "value_iteration", game_config, reward_config, rl_config)
+    parameters = payload["parameters"]
+    gamma, tolerance = parameters.get("gamma"), parameters.get("tolerance")
+    if (type(gamma) not in (int, float) or not 0 <= gamma < 1
+            or type(tolerance) not in (int, float) or tolerance <= 0
+            or payload["metadata"].get("converged", True) is not True):
+        raise ValueError("Invalid Value Iteration planning parameters.")
     policy = {}
     for item in payload["entries"]:
         try:
-            state = _decode_state(item["state"])
+            state = _decode_state(item["state"], game_config)
             action = Action[item["action"]]
         except (KeyError, TypeError):
             raise ValueError("Invalid Value Iteration policy entry.") from None
@@ -316,6 +356,6 @@ def load_model(path, **kwargs):
         "reinforce": load_reinforce_policy,
         "value_iteration": load_value_iteration_policy,
     }
-    if algorithm not in loaders:
+    if not isinstance(algorithm, str) or algorithm not in loaders:
         raise ValueError(f"Unsupported model algorithm: {algorithm!r}")
     return loaders[algorithm](path, **kwargs)

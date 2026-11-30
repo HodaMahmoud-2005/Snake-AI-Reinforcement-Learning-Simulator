@@ -9,7 +9,9 @@ from PIL import Image
 
 from training.train import run_training
 from visualization.plots import (
+    _baseline_vs_tuned_figure,
     _save_png,
+    _seed_variability_figure,
     _training_figure,
     _value_iteration_figure,
     generate_training_plots,
@@ -111,3 +113,59 @@ def test_invalid_window_is_reported_before_reading_csvs(tmp_path):
 
 # TODO(SNAKE-19): Test comparison charts with held-out evaluation records,
 # including methods without winning episodes.
+
+
+def test_seed_variability_distinguishes_zero_missing_and_single_seed(tmp_path):
+    summary = tmp_path / "evaluation_summary.csv"
+    summary.write_text(
+        "method,policy_mode,runs,win_rate_std,mean_discounted_return_std,"
+        "mean_total_reward_std,mean_steps_std\n"
+        "value_iteration,greedy,3,0,0,0,0\n"
+        "q_learning,greedy,1,0,0,0,0\n"
+        "reinforce,stochastic,3,0,3.954,1.155,\n",
+        encoding="utf-8",
+    )
+
+    figure = _seed_variability_figure(summary)
+    wins, discounted, reward, steps = figure.axes
+    assert "Identical win rates across seeds" in figure.texts[0].get_text()
+    assert all(axis.get_ylim()[0] == 0 for axis in figure.axes)
+    assert [text.get_text() for text in wins.texts] == ["0", "N/A", "0"]
+    assert [line.get_color() for line in wins.lines] == ["#047857", "#B45309"]
+    assert all(not line.get_clip_on() for line in wins.lines)
+    assert [bar.get_height() for bar in discounted.patches] == [0, 3.954]
+    assert [bar.get_height() for bar in reward.patches] == [0, 1.155]
+    assert [text.get_text() for text in steps.texts] == ["0", "N/A", "N/A"]
+    assert len(steps.lines) == 1
+    assert list(wins.get_yticks()) == [0]
+
+
+@pytest.mark.parametrize("selected_alpha,matches_defaults", [(0.01, True), (0.02, False)])
+def test_baseline_vs_tuned_shows_actual_rewards_and_signed_differences(
+    tmp_path, selected_alpha, matches_defaults
+):
+    comparison = tmp_path / "comparison_summary.csv"
+    comparison.write_text(
+        "method,policy_mode,baseline_mean_total_reward_mean,tuned_mean_total_reward_mean,"
+        "delta_mean_total_reward_mean\n"
+        "value_iteration,greedy,120,120,0\n"
+        "q_learning,greedy,118,119,1\n"
+        "reinforce,greedy,120,118,-2\n"
+        "reinforce,stochastic,119.5,119.5,0\n",
+        encoding="utf-8",
+    )
+    figure = _baseline_vs_tuned_figure(comparison, {
+        "baseline_defaults": {"reinforce_alpha": 0.01},
+        "overrides": {"reinforce": {"reinforce_alpha": selected_alpha}},
+    })
+    rewards, delta = figure.axes
+    assert ("match the original defaults" in figure.texts[0].get_text()) == matches_defaults
+    assert [[bar.get_height() for bar in group] for group in rewards.containers] == [
+        [120, 118, 120, 119.5], [120, 119, 118, 119.5],
+    ]
+    assert [label.get_text() for label in delta.get_xticklabels()][-2:] == [
+        "reinforce\ngreedy", "reinforce\nstochastic",
+    ]
+    assert [label.get_text() for label in delta.texts] == ["0", "+1", "-2", "0"]
+    assert list(delta.lines[0].get_ydata()) == [0, 0]
+    assert [line.get_marker() for line in delta.lines[1:]] == ["o", "o"]
