@@ -1,0 +1,98 @@
+{
+  "mode": "baseline",
+  "algorithms": [
+    "value_iteration",
+    "q_learning",
+    "reinforce"
+  ],
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "episodes": 10000,
+  "evaluation_episodes": 100,
+  "progress_every": 500,
+  "moving_average": 100,
+  "max_iterations": 10000,
+  "baseline_defaults": {
+    "gamma": 0.95,
+    "q_learning_alpha": 0.1,
+    "epsilon_start": 1.0,
+    "epsilon_min": 0.05,
+    "epsilon_decay": 0.9995,
+    "reinforce_alpha": 0.01,
+    "training_episodes": 10000,
+    "value_iteration_tolerance": 1e-05,
+    "random_seed": 42
+  },
+  "game": {
+    "grid_width": 5,
+    "grid_height": 5,
+    "initial_snake_length": 2,
+    "apples_to_win": 3,
+    "max_steps": 60,
+    "obstacles": [
+      [
+        1,
+        1
+      ],
+      [
+        3,
+        3
+      ]
+    ],
+    "initial_snake": [
+      [
+        1,
+        2
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "initial_direction": 1,
+    "food_sequence": [
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "start_states": [
+      [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        1
+      ]
+    ]
+  },
+  "rewards": {
+    "food": 10.0,
+    "win_bonus": 100.0,
+    "move": -1.0,
+    "collision": -20.0
+  },
+  "overrides": {},
+  "baseline_dir": null,
+  "save_models": true,
+  "generate_plots": true,
+  "python": "3.12.5",
+  "platform": "Windows-11-10.0.26300-SP0"
+}

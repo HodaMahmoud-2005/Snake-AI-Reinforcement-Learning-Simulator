@@ -1,0 +1,14 @@
+method,stage,value,candidate,policy_mode,win_rate,discounted_return,win_rate_std
+q_learning,q_learning_alpha,0.1,candidates/q_learning/candidate_01,greedy,1.0,67.76394719301776,0.0
+q_learning,q_learning_alpha,0.05,candidates/q_learning/candidate_02,greedy,1.0,67.76394719301776,0.0
+q_learning,q_learning_alpha,0.2,candidates/q_learning/candidate_03,greedy,1.0,67.76394719301776,0.0
+q_learning,epsilon_decay,0.9995,candidates/q_learning/candidate_01,greedy,1.0,67.76394719301776,0.0
+q_learning,epsilon_decay,0.999,candidates/q_learning/candidate_04,greedy,1.0,67.76394719301776,0.0
+q_learning,epsilon_decay,0.9998,candidates/q_learning/candidate_05,greedy,1.0,67.76394719301776,0.0
+q_learning,epsilon_min,0.05,candidates/q_learning/candidate_01,greedy,1.0,67.76394719301776,0.0
+q_learning,epsilon_min,0.01,candidates/q_learning/candidate_06,greedy,1.0,67.76394719301776,0.0
+q_learning,epsilon_min,0.1,candidates/q_learning/candidate_07,greedy,1.0,67.76394719301776,0.0
+reinforce,reinforce_alpha,0.01,candidates/reinforce/candidate_01,stochastic,1.0,64.91161890924468,0.0
+reinforce,reinforce_alpha,0.001,candidates/reinforce/candidate_02,stochastic,0.9333333333333332,62.78584419977645,0.047258156262526066
+reinforce,reinforce_alpha,0.005,candidates/reinforce/candidate_03,stochastic,0.9966666666666667,67.5028377857077,0.005773502691896263
+reinforce,reinforce_alpha,0.02,candidates/reinforce/candidate_04,stochastic,0.6666666666666666,38.5092981286785,0.5773502691896257

@@ -1,0 +1,4 @@
+method,seed,episodes,total_elapsed_seconds,planning_seconds,planning_sweeps,environment_interactions,mean_reward,mean_discounted_return,win_rate,mean_apples,mean_steps,final_window_win_rate,first_win_episode,first_win_interactions
+reinforce,45,10000,1.7859834000119008,0,0,142314,103.22,51.293070918662345,0.8917,2.7581,14.2314,1.0,257,1088
+reinforce,46,10000,1.6716624000109732,0,0,126021,110.7547,62.351698820635804,0.9321,2.8579,12.6021,1.0,523,3257
+reinforce,47,10000,1.6505883000208996,0,0,123792,106.6497,59.91517386598427,0.9021,2.789,12.3792,1.0,808,4935

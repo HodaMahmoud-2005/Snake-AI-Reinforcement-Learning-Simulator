@@ -1,0 +1,17 @@
+{
+  "algorithms": {
+    "q_learning": {
+      "q_learning_alpha": 0.1,
+      "epsilon_decay": 0.9995,
+      "epsilon_min": 0.05
+    },
+    "reinforce": {
+      "reinforce_alpha": 0.01
+    }
+  },
+  "tuning_seeds": [
+    45,
+    46,
+    47
+  ]
+}
