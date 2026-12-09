@@ -96,7 +96,7 @@ def _write(path, algorithm, config, parameters, entries, seed, metadata):
     destination.parent.mkdir(parents=True, exist_ok=True)
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
     temporary_file = NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=destination.parent, suffix=".tmp", delete=False
+        mode="w", encoding="utf-8", newline="\n", dir=destination.parent, suffix=".tmp", delete=False
     )
     temporary_path = Path(temporary_file.name)
     try:

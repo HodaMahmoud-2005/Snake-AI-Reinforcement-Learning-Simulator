@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agents.q_learning import QLearningAgent
 from agents.reinforce import SoftmaxPolicy
+from configs.robustness import CONDITIONS
 from configs.settings import (
     EXPERIMENT_CONFIG,
     GAME_CONFIG,
@@ -23,6 +24,7 @@ from evaluation.evaluate import (
     summarize_run,
     write_results,
 )
+from evaluation import robustness
 from training.model_io import (
     load_model,
     save_q_learning_agent,
@@ -75,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="main.py",
         description=(
             "Snake AI command-line interface. "
-            "Available modes: train, evaluate, demo."
+            "Available modes: train, evaluate, robustness, demo."
         ),
     )
 
@@ -196,28 +198,40 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_EVALUATION_DIR,
     )
 
+    robustness_parser = subparsers.add_parser(
+        "robustness", help="evaluate the frozen policies across all four conditions",
+        description=robustness.__doc__,
+    )
+    robustness.add_arguments(robustness_parser)
+    robustness_parser.set_defaults(robustness_parser=robustness_parser)
+
     # -------------------- DEMO --------------------
 
     demo_parser = subparsers.add_parser(
         "demo",
-        help="open the interactive Pygame demonstration",
+        help="open the interactive robustness demonstration",
         description=(
-            "Open the Pygame interface. Select Value Iteration, "
-            "Q-Learning, or REINFORCE from the interface."
+            "Play verified frozen policies in the Original, Starting States, "
+            "Action Noise, and Food Reward conditions."
         ),
     )
 
     demo_parser.add_argument(
-        "--model-dir",
-        type=Path,
-        default=DEFAULT_MODEL_DIR,
+        "--model-dir", "--experiment-dir", dest="legacy_demo_source", help=argparse.SUPPRESS,
     )
     demo_parser.add_argument(
         "--seed",
         type=int,
         default=None,
-        help="optional experiment seed for loading an experiment model",
+        help="training seed for the frozen policy",
     )
+    demo_parser.add_argument("--robustness", action="store_true", help="compatibility alias for demo")
+    demo_parser.add_argument("--variant", choices=CONDITIONS, default="original",
+                             help="initial condition (default: original)")
+    demo_parser.add_argument("--policy-dir", type=Path, default=robustness.POLICIES_DIR,
+                             help="directory with the frozen manifest.json and models")
+    demo_parser.add_argument("--demo-seed", type=int, default=robustness.EVALUATION_SEED_BASE,
+                             help="environment RNG seed for demo playback")
     demo_parser.add_argument(
         "--fps",
         type=positive_int,
@@ -415,10 +429,12 @@ def run_demo_mode(args: argparse.Namespace) -> int:
     from visualization.renderer import run_demo
 
     run_demo(
-        args.model_dir,
         frames_per_second=args.fps,
         steps_per_second=args.steps_per_second,
-        experiment_seed=args.seed,
+        variant=args.variant,
+        policy_dir=args.policy_dir,
+        training_seed=args.seed,
+        demo_seed=args.demo_seed,
     )
 
     return 0
@@ -427,6 +443,10 @@ def run_demo_mode(args: argparse.Namespace) -> int:
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.mode == "demo" and args.legacy_demo_source is not None:
+        parser.error("demo no longer accepts --model-dir or --experiment-dir. "
+                     "Use 'python main.py demo' with the default frozen policies "
+                     "or 'python main.py demo --policy-dir PATH' with a frozen manifest.")
 
     try:
         if args.mode == "train":
@@ -434,6 +454,10 @@ def main(argv=None) -> int:
 
         if args.mode == "evaluate":
             return run_evaluate(args)
+
+        if args.mode == "robustness":
+            robustness.run_cli(args, args.robustness_parser)
+            return 0
 
         if args.mode == "demo":
             return run_demo_mode(args)

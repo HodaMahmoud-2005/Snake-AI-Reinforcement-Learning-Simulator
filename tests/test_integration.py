@@ -7,6 +7,8 @@ import pytest
 from agents.q_learning import QLearningAgent
 from configs.settings import GAME_CONFIG, REWARD_CONFIG, RL_CONFIG
 from main import main as cli_main
+from evaluation import robustness
+from training.freeze_policies import POLICIES_DIR
 from training.model_io import save_q_learning_agent
 
 
@@ -136,40 +138,103 @@ def test_train_rejects_invalid_episode_count():
     assert exc_info.value.code == 2
 
 
-def test_demo_mode_calls_renderer_with_requested_options(
-    tmp_path,
-    monkeypatch,
-):
+@pytest.mark.parametrize("flags", [[], ["--robustness"]])
+def test_demo_commands_open_same_frozen_policy_view(flags, monkeypatch):
+    import pygame
+    from visualization.renderer import DemoView
+
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    batches = iter([[], [pygame.event.Event(pygame.QUIT)]])
+    monkeypatch.setattr(pygame.event, "get", lambda: next(batches))
+    draw = DemoView.draw
+    observed = []
+
+    def inspect(self, surface, session):
+        observed.append((session.variant, session.policy_dir, session.training_seeds, session.training_seed))
+        draw(self, surface, session)
+
+    monkeypatch.setattr(DemoView, "draw", inspect)
+    assert cli_main(["demo", *flags]) == 0
+    assert observed == [("original", POLICIES_DIR, (51, 52, 53, 54, 55), 51)]
+
+
+def test_robustness_help_reuses_runner_options(capsys):
+    with pytest.raises(SystemExit) as error:
+        cli_main(["robustness", "--help"])
+    assert error.value.code == 0
+    help_text = capsys.readouterr().out
+    assert all(option in help_text for option in ("--policy-dir", "--output-dir", "--smoke"))
+    assert "--episodes" not in help_text
+
+
+def test_robustness_full_dispatch_preserves_fixed_protocol(tmp_path, monkeypatch):
+    calls = []
+
+    def record_run(policy_dir, output_dir, *, episodes):
+        calls.append((policy_dir, output_dir, episodes))
+        return {"episode_count": 6000, "failure_trace_count": 0}
+
+    monkeypatch.setattr(robustness, "run_evaluation", record_run)
+    output = tmp_path / "full"
+    assert cli_main(["robustness", "--policy-dir", str(POLICIES_DIR), "--output-dir", str(output)]) == 0
+    assert calls == [(POLICIES_DIR, output, 100)]
+
+
+def test_robustness_cli_smoke_matches_module_output(tmp_path, monkeypatch):
+    import pygame
+    from training import freeze_policies, train
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("The robustness CLI must neither train nor open a display.")
+
+    monkeypatch.setattr(train, "run_training", forbidden)
+    monkeypatch.setattr(freeze_policies, "run_training", forbidden)
+    monkeypatch.setattr(pygame.display, "set_mode", forbidden)
+    cli_output, module_output = tmp_path / "cli", tmp_path / "module"
+    options = ["--smoke", "--policy-dir", str(POLICIES_DIR), "--output-dir"]
+    assert cli_main(["robustness", *options, str(cli_output)]) == 0
+    robustness.main([*options, str(module_output)])
+    for name in (robustness.EPISODES_FILE, robustness.CONFIG_FILE, robustness.TRACES_FILE):
+        assert (cli_output / name).read_bytes() == (module_output / name).read_bytes()
+    assert len((cli_output / robustness.EPISODES_FILE).read_text().splitlines()) == 241
+
+
+@pytest.mark.parametrize("arguments, message", [
+    (["robustness", "--episodes", "10"], "unrecognized arguments"),
+    (["robustness", "--condition", "original"], "unrecognized arguments"),
+    (["demo", "--model-dir", "results/experiments/baseline", "--seed", "42"], "python main.py demo"),
+    (["demo", "--experiment-dir", "results/experiments/baseline"], "python main.py demo"),
+    (["demo", "--robustness", "--variant", "unknown"], "invalid choice"),
+])
+def test_bonus_cli_rejects_unsupported_arguments(capsys, arguments, message):
+    with pytest.raises(SystemExit) as error:
+        cli_main(arguments)
+    assert error.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_robustness_cli_reports_missing_manifest(tmp_path, capsys):
+    with pytest.raises(SystemExit) as error:
+        cli_main(["robustness", "--smoke", "--policy-dir", str(tmp_path),
+                  "--output-dir", str(tmp_path / "output")])
+    assert error.value.code == 2
+    assert "manifest.json" in capsys.readouterr().err
+
+
+def test_demo_forwards_separate_model_and_rng_seeds(monkeypatch):
     import visualization.renderer as renderer
 
-    captured = {}
+    calls = []
+    monkeypatch.setattr(renderer, "run_demo", lambda **options: calls.append(options))
+    assert cli_main(["demo", "--variant", "transition_dynamics", "--seed", "52",
+                     "--demo-seed", "100001", "--policy-dir", str(POLICIES_DIR),
+                     "--fps", "30", "--steps-per-second", "4"]) == 0
+    assert calls == [dict(
+        frames_per_second=30, steps_per_second=4, variant="transition_dynamics",
+        training_seed=52, demo_seed=100001, policy_dir=POLICIES_DIR,
+    )]
 
-    def fake_run_demo(
-        model_dir,
-        *,
-        frames_per_second,
-        steps_per_second,
-        experiment_seed,
-    ):
-        captured["model_dir"] = model_dir
-        captured["fps"] = frames_per_second
-        captured["steps_per_second"] = steps_per_second
-        captured["seed"] = experiment_seed
 
-    monkeypatch.setattr(renderer, "run_demo", fake_run_demo)
-
-    result = cli_main([
-        "demo",
-        "--model-dir", str(tmp_path),
-        "--seed", "77",
-        "--fps", "30",
-        "--steps-per-second", "4",
-    ])
-
-    assert result == 0
-    assert captured == {
-        "model_dir": tmp_path,
-        "fps": 30,
-        "steps_per_second": 4,
-        "seed": 77,
-    }
+def test_bonus_demo_rejects_seed_outside_verified_manifest(capsys):
+    assert cli_main(["demo", "--robustness", "--seed", "42"]) == 2
+    assert "Unknown frozen training seed 42" in capsys.readouterr().err

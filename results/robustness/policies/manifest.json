@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "environment": "original",
+  "game": {
+    "grid_width": 5,
+    "grid_height": 5,
+    "initial_snake_length": 2,
+    "apples_to_win": 3,
+    "max_steps": 60,
+    "obstacles": [
+      [
+        1,
+        1
+      ],
+      [
+        3,
+        3
+      ]
+    ],
+    "initial_snake": [
+      [
+        1,
+        2
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "initial_direction": 1,
+    "food_sequence": [
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "start_states": [
+      [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        1
+      ]
+    ]
+  },
+  "rewards": {
+    "food": 10.0,
+    "win_bonus": 100.0,
+    "move": -1.0,
+    "collision": -20.0
+  },
+  "hyperparameters": {
+    "gamma": 0.95,
+    "q_learning_alpha": 0.1,
+    "epsilon_start": 1.0,
+    "epsilon_min": 0.05,
+    "epsilon_decay": 0.9995,
+    "reinforce_alpha": 0.01,
+    "training_episodes": 10000,
+    "value_iteration_tolerance": 1e-05,
+    "random_seed": 42
+  },
+  "methods": [
+    "value_iteration",
+    "q_learning",
+    "reinforce"
+  ],
+  "training_seeds": [
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "value_iteration_max_sweeps": 10000,
+  "policy_mode": "greedy",
+  "unseen_state_actions": {
+    "value_iteration": "STRAIGHT",
+    "q_learning": "LEFT",
+    "reinforce": "LEFT"
+  },
+  "policies": [
+    {
+      "method": "value_iteration",
+      "training_seed": 51,
+      "training_episodes": 0,
+      "model_path": "value_iteration/seed_51.json",
+      "policy_mode": "greedy",
+      "planning_sweeps": 18,
+      "sha256": "be6d142583dbd38734b75f99014ca03b4570a7dca907ba4395d39fcf66effe0a"
+    },
+    {
+      "method": "value_iteration",
+      "training_seed": 52,
+      "training_episodes": 0,
+      "model_path": "value_iteration/seed_52.json",
+      "policy_mode": "greedy",
+      "planning_sweeps": 18,
+      "sha256": "5352313c260aefab36bdc51d150e9a208de02aba0d8cd2cf39ed69fdeabe3bc4"
+    },
+    {
+      "method": "value_iteration",
+      "training_seed": 53,
+      "training_episodes": 0,
+      "model_path": "value_iteration/seed_53.json",
+      "policy_mode": "greedy",
+      "planning_sweeps": 18,
+      "sha256": "a4732ee6422b8ab7d792ce6487460aba46d923027fd6ec7e2d8f34837fb3a81b"
+    },
+    {
+      "method": "value_iteration",
+      "training_seed": 54,
+      "training_episodes": 0,
+      "model_path": "value_iteration/seed_54.json",
+      "policy_mode": "greedy",
+      "planning_sweeps": 18,
+      "sha256": "db72b1725d0bbff762a9219b4b6b3cbc7c7c53433de119836676e16deb3d9702"
+    },
+    {
+      "method": "value_iteration",
+      "training_seed": 55,
+      "training_episodes": 0,
+      "model_path": "value_iteration/seed_55.json",
+      "policy_mode": "greedy",
+      "planning_sweeps": 18,
+      "sha256": "b90cb7484523102890afd77969a8938b2f9db56028fe63554cb187cde6de4aa6"
+    },
+    {
+      "method": "q_learning",
+      "training_seed": 51,
+      "training_episodes": 10000,
+      "model_path": "q_learning/seed_51.json",
+      "policy_mode": "greedy",
+      "sha256": "07b306e9407f0df5b9b94f3e768a54672a945a2aa0d5d31e94d3521ec98eebe0"
+    },
+    {
+      "method": "q_learning",
+      "training_seed": 52,
+      "training_episodes": 10000,
+      "model_path": "q_learning/seed_52.json",
+      "policy_mode": "greedy",
+      "sha256": "f2015ffaddc0ea1973b23450ed248c25ec9e5eb9c6f06f01fa252ede61cfde6f"
+    },
+    {
+      "method": "q_learning",
+      "training_seed": 53,
+      "training_episodes": 10000,
+      "model_path": "q_learning/seed_53.json",
+      "policy_mode": "greedy",
+      "sha256": "1b76c09bd18cb9ca0ba0b63b86c30370e783b27b316ba89905cfea334b2343e3"
+    },
+    {
+      "method": "q_learning",
+      "training_seed": 54,
+      "training_episodes": 10000,
+      "model_path": "q_learning/seed_54.json",
+      "policy_mode": "greedy",
+      "sha256": "d41f2b53fa2d0abe65081b10659cd58c5db807efcb58a413e40ff007dea52ad8"
+    },
+    {
+      "method": "q_learning",
+      "training_seed": 55,
+      "training_episodes": 10000,
+      "model_path": "q_learning/seed_55.json",
+      "policy_mode": "greedy",
+      "sha256": "08be669ed017fed8ba30ed79576ab7e40a9530bc384489cc4900d765b53ddf64"
+    },
+    {
+      "method": "reinforce",
+      "training_seed": 51,
+      "training_episodes": 10000,
+      "model_path": "reinforce/seed_51.json",
+      "policy_mode": "greedy",
+      "sha256": "0f5c8d6c01ec5c93c02b95f52b867f7e5ae4192ba91d88c2fc5ba58333680a29"
+    },
+    {
+      "method": "reinforce",
+      "training_seed": 52,
+      "training_episodes": 10000,
+      "model_path": "reinforce/seed_52.json",
+      "policy_mode": "greedy",
+      "sha256": "35701aeb9581afdcc1e58c1d49f34e5bc3a698b2f47e679585ad304edd904ec7"
+    },
+    {
+      "method": "reinforce",
+      "training_seed": 53,
+      "training_episodes": 10000,
+      "model_path": "reinforce/seed_53.json",
+      "policy_mode": "greedy",
+      "sha256": "35f8032ea4537444e6578ab464ab5bf0bf362cce40311c65c96fa7b415262800"
+    },
+    {
+      "method": "reinforce",
+      "training_seed": 54,
+      "training_episodes": 10000,
+      "model_path": "reinforce/seed_54.json",
+      "policy_mode": "greedy",
+      "sha256": "f24af8a5f541976ab05c7f9169e92b1ae7639c6aaa0ba7a0d4ebf591f658228a"
+    },
+    {
+      "method": "reinforce",
+      "training_seed": 55,
+      "training_episodes": 10000,
+      "model_path": "reinforce/seed_55.json",
+      "policy_mode": "greedy",
+      "sha256": "ab46dab6cdb0153867fd7ce76d3e2ccaf8accc8eafe917d16d0b04918ed3ed5b"
+    }
+  ]
+}

@@ -47,6 +47,26 @@ Selection prioritized win rate, then discounted return, then lower win-rate vari
 
 ## Paired benchmark, seeds 48–50
 
+### SNAKE-19 report figures
+
+The comparison charts use the [benchmark baseline evaluation summary](../results/experiments/benchmark/baseline/evaluation_summary.csv). This is the original-defaults arm of the paired benchmark on three training seeds (48, 49, and 50), held out from tuning on seeds 45–47. The [benchmark manifest](../results/experiments/benchmark/experiment_config.json) records 10,000 training episodes per seed for each learning agent and 100 evaluation episodes per seed and policy mode. Value Iteration used planning and zero training episodes.
+
+Evaluation ran without policy updates on the fixed 5×5 board with one approved start, a fixed food sequence, and a 60-step limit. Value Iteration and Q-Learning were evaluated greedily. The same trained REINFORCE model per seed was evaluated by greedy action selection and by sampling its policy with a seeded RNG. The two modes share training times. The deterministic greedy rollouts repeat for a fixed policy, so the episode count does not increase the number of independent training seeds.
+
+Bars show the arithmetic mean of per-seed metrics from `evaluation/evaluate.py`. Reward is the undiscounted episode total, success is the percentage of episodes won, and food is apples collected per episode. Steps to win averages successful episodes within each seed, then averages the seed means for seeds with wins. A method with no wins is labeled N/A. Timing is measured in wall-clock seconds for the training loop or for Value Iteration planning, including transition-model construction and Bellman sweeps. Error bars show plus or minus one sample standard deviation across contributing seeds, with success-rate deviations expressed in percentage points. A zero deviation appears as a single cap. With fewer than two contributing seeds, the chart omits the error bar.
+
+From the repository root, reproduce the PNGs and run the checks using the recorded data:
+
+```powershell
+python -m visualization.plots --evaluation-summary results/experiments/benchmark/baseline/evaluation_summary.csv --output-dir results/figures
+python -m pytest tests/test_plots.py tests/test_evaluate.py -q
+python -m pytest -q
+```
+
+SNAKE-19 contribution evidence for Mohamed (@vexon-016) includes the chart exporter in `visualization/plots.py`, checks against the recorded seed runs in `tests/test_plots.py`, and five report PNGs under `results/figures/`.
+
+Verification returned 37 passing focused tests and 270 passing tests in the full suite. The full run reported one `pygame` dependency deprecation warning.
+
 The selected configurations matched the defaults. Both variants were trained on the same benchmark seeds and evaluated under the same protocol. Rewards, discounted returns, win rates and training interaction counts matched between variants.
 
 | Method and policy | Baseline → selected win rate | Baseline → selected reward | Discounted return (seed SD) | Training/planning time baseline → selected |

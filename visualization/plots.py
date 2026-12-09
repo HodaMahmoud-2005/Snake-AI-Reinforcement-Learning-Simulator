@@ -1,4 +1,4 @@
-"""Export convergence figures from the CSVs produced by training.train.
+"""Export convergence and algorithm comparison figures from recorded CSVs.
 
 Each episode metric uses a trailing arithmetic mean for its own algorithm.
 For a window of N episodes, a point averages the current episode and up to
@@ -215,24 +215,99 @@ def _experiment_curves(root, paths_by_method, panels, title, filename, window, s
     _save_png(figure, root / "figures" / filename)
 
 
-def _experiment_bars(root, csv_name, filename, metric, std, title, ylabel, suffix):
-    path = root / csv_name
-    if not path.exists():
-        return
-    with path.open(newline="", encoding="utf-8") as file:
-        rows = list(csv.DictReader(file))
-    if not rows or not all(row.get(metric) for row in rows):
-        return
-    labels = [f"{r['method'].replace('_', ' ')}\n{r.get('policy_mode', '')}" for r in rows]
+COMPARISON_METRICS = (
+    ("evaluation_comparison.png", "mean_total_reward",
+     "Mean total evaluation reward", "Reward per episode", 1),
+    ("success_rate_comparison.png", "win_rate",
+     "Evaluation success rate", "Successful episodes (%)", 100),
+    ("food_collected_comparison.png", "mean_apples",
+     "Mean food collected", "Apples per episode", 1),
+    ("steps_to_win_comparison.png", "mean_winning_steps",
+     "Mean steps to win (winning episodes only)", "Steps per winning episode", 1),
+    ("training_time_comparison.png", "training_seconds",
+     "Mean training and planning time", "Wall-clock seconds per run", 1),
+)
+METHOD_NAMES = {
+    "value_iteration": "Value Iteration",
+    "q_learning": "Q-Learning",
+    "reinforce": "REINFORCE",
+}
+
+
+def _optional_number(raw):
+    if raw is not None and raw.strip().casefold() in ("", "n/a", "na", "nan"):
+        return None
+    value = float(raw)
+    if not np.isfinite(value):
+        raise ValueError("Expected a finite metric value")
+    return value
+
+
+def _standard_deviation(raw):
+    value = _optional_number(raw)
+    if value is not None and value < 0:
+        raise ValueError("Expected a nonnegative standard deviation")
+    return value
+
+
+def _comparison_rows(summary_path):
+    columns = {"method": str, "policy_mode": str,
+               "runs": int, "runs_with_wins": int}
+    for _, metric, *_ in COMPARISON_METRICS:
+        columns[f"{metric}_mean"] = _optional_number
+        columns[f"{metric}_std"] = _standard_deviation
+    return [dict(zip(columns, row, strict=True)) for row in _read_metrics(summary_path, columns)]
+
+
+def _comparison_figure(rows, metric, title, ylabel, scale, suffix=""):
+    winning_steps = metric == "mean_winning_steps"
     figure = Figure(figsize=(9, 4.5), layout="constrained")
     axis = figure.subplots()
-    axis.bar(labels, [float(r[metric]) for r in rows],
-             yerr=[float(r[std]) for r in rows] if std else None, capsize=4,
-             color=[ALGORITHM_COLORS[r["method"]] for r in rows])
-    axis.set_title(title + suffix)
+    axis.set_title(f"{title}{suffix}\nError bars show ±1 sample SD across training seeds",
+                   pad=12)
+    labels = []
+    for index, row in enumerate(rows):
+        method, mode = row["method"], row["policy_mode"]
+        count = row["runs_with_wins"] if winning_steps else row["runs"]
+        labels.append(f"{METHOD_NAMES[method]}\n{mode} (n={count})")
+        mean, sd = row[f"{metric}_mean"], row[f"{metric}_std"]
+        if mean is None or count == 0:
+            axis.text(index, 0.05, "N/A", transform=axis.get_xaxis_transform(),
+                      ha="center", color="#555555")
+            continue
+
+        value = mean * scale
+        error = sd * scale if sd is not None and count > 1 else None
+        color = ALGORITHM_COLORS[method]
+        axis.bar(index, value, width=0.58, color=color, yerr=error, capsize=5,
+                 error_kw={"ecolor": "#202020", "elinewidth": 1.3, "capthick": 1.3},
+                 zorder=3)
+        direction = 1 if value >= 0 else -1
+        axis.annotate(f"{value:.4g}", (index, value + direction * (error or 0)),
+                      xytext=(0, 7 * direction), textcoords="offset points",
+                      ha="center", va="bottom" if direction > 0 else "top")
+
+    axis.set_xticks(range(len(labels)), labels)
+    axis.set_xlim(-0.6, len(labels) - 0.4)
     axis.set_ylabel(ylabel)
+    axis.set_xlabel("Algorithm and evaluation mode (n = contributing training seeds)")
+    axis.margins(y=0.17)
     axis.grid(axis="y", alpha=0.25)
-    _save_png(figure, root / "figures" / filename)
+    axis.set_axisbelow(True)
+    return figure
+
+
+def generate_comparison_plots(summary_path, output_dir=FIGURES_DIR, *, suffix=""):
+    """Export five comparison charts using the evaluation summary's seed aggregates."""
+    rows = _comparison_rows(Path(summary_path))
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for filename, metric, title, ylabel, scale in COMPARISON_METRICS:
+        path = output_dir / filename
+        _save_png(_comparison_figure(rows, metric, title, ylabel, scale, suffix), path)
+        paths.append(path)
+    return tuple(paths)
 
 
 def _seed_variability_figure(summary_path, suffix=""):
@@ -414,18 +489,16 @@ def generate_experiment_plots(root, *, window=100):
         figure = _value_iteration_figure(plans[0].parent)
         figure.axes[0].set_title("Value Iteration convergence" + suffix)
         _save_png(figure, root / "figures" / "value_iteration_convergence.png")
-    for filename, metric, std, title, label in [
-        ("evaluation_comparison.png", "mean_total_reward_mean", "mean_total_reward_std",
-         "Evaluation reward across training seeds", "Episode reward"),
-        ("training_time_comparison.png", "training_seconds_mean", "training_seconds_std",
-         "Training and planning time", "Seconds"),
-    ]:
-        _experiment_bars(root, "evaluation_summary.csv", filename, metric, std, title, label, suffix)
+    summary_path = root / "evaluation_summary.csv"
+    if summary_path.is_file():
+        generate_comparison_plots(summary_path, root / "figures", suffix=suffix)
     _save_seed_variability(root, suffix)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--evaluation-summary", type=Path,
+                        help="export comparisons from an existing evaluation_summary.csv")
     parser.add_argument("--metrics-dir", type=Path, default=METRICS_DIR)
     parser.add_argument("--output-dir", type=Path, default=FIGURES_DIR)
     parser.add_argument(
@@ -436,7 +509,10 @@ def main():
     )
     args = parser.parse_args()
     try:
-        paths = generate_training_plots(args.metrics_dir, args.output_dir, window=args.window)
+        if args.evaluation_summary is None:
+            paths = generate_training_plots(args.metrics_dir, args.output_dir, window=args.window)
+        else:
+            paths = generate_comparison_plots(args.evaluation_summary, args.output_dir)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     for path in paths:

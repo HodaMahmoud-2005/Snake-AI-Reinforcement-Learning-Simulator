@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "policy_mode": "greedy",
+  "run_type": "primary",
+  "episodes_per_group": 100,
+  "episode_count": 6000,
+  "failure_trace_count": 1419,
+  "algorithms": [
+    "value_iteration",
+    "q_learning",
+    "reinforce"
+  ],
+  "training_seeds": [
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "conditions": {
+    "original": {
+      "game": {
+        "grid_width": 5,
+        "grid_height": 5,
+        "initial_snake_length": 2,
+        "apples_to_win": 3,
+        "max_steps": 60,
+        "obstacles": [
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "initial_snake": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "initial_direction": 1,
+        "food_sequence": [
+          [
+            3,
+            0
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "start_states": [
+          [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            1
+          ]
+        ]
+      },
+      "rewards": {
+        "food": 10.0,
+        "win_bonus": 100.0,
+        "move": -1.0,
+        "collision": -20.0
+      }
+    },
+    "starting_states": {
+      "game": {
+        "grid_width": 5,
+        "grid_height": 5,
+        "initial_snake_length": 2,
+        "apples_to_win": 3,
+        "max_steps": 60,
+        "obstacles": [
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "initial_snake": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "initial_direction": 1,
+        "food_sequence": [
+          [
+            3,
+            0
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "start_states": [
+          [
+            [
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            1
+          ],
+          [
+            [
+              [
+                4,
+                1
+              ],
+              [
+                4,
+                0
+              ]
+            ],
+            2
+          ],
+          [
+            [
+              [
+                2,
+                4
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            3
+          ],
+          [
+            [
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                3
+              ]
+            ],
+            0
+          ]
+        ]
+      },
+      "rewards": {
+        "food": 10.0,
+        "win_bonus": 100.0,
+        "move": -1.0,
+        "collision": -20.0
+      }
+    },
+    "transition_dynamics": {
+      "game": {
+        "grid_width": 5,
+        "grid_height": 5,
+        "initial_snake_length": 2,
+        "apples_to_win": 3,
+        "max_steps": 60,
+        "obstacles": [
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "initial_snake": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "initial_direction": 1,
+        "food_sequence": [
+          [
+            3,
+            0
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "start_states": [
+          [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            1
+          ]
+        ]
+      },
+      "rewards": {
+        "food": 10.0,
+        "win_bonus": 100.0,
+        "move": -1.0,
+        "collision": -20.0
+      }
+    },
+    "reward_schedule": {
+      "game": {
+        "grid_width": 5,
+        "grid_height": 5,
+        "initial_snake_length": 2,
+        "apples_to_win": 3,
+        "max_steps": 60,
+        "obstacles": [
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "initial_snake": [
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        "initial_direction": 1,
+        "food_sequence": [
+          [
+            3,
+            0
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "start_states": [
+          [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            1
+          ]
+        ]
+      },
+      "rewards": {
+        "food": 5.0,
+        "win_bonus": 100.0,
+        "move": -1.0,
+        "collision": -20.0
+      }
+    }
+  },
+  "evaluation_seed_base": 100000,
+  "evaluation_seed_schedule": "base + episode_id - 1, shared across methods, training seeds and conditions",
+  "start_state_schedule": "(episode_id - 1) % number of starts, zero-based start_state_id",
+  "transition_dynamics_action_probabilities": {
+    "requested": 0.9,
+    "each_alternative": 0.05
+  },
+  "policy_manifest": {
+    "path": "../policies/manifest.json",
+    "sha256": "d38d924fa35c78b3b585c60d0fe81d74102cdd0e3d9b706d8701204eee7b2fb3"
+  },
+  "unseen_state_actions": {
+    "value_iteration": "STRAIGHT",
+    "q_learning": "LEFT",
+    "reinforce": "LEFT"
+  }
+}
