@@ -1,6 +1,9 @@
-"""Tests for training and planning convergence plots."""
+"""Tests for convergence and held-out evaluation plots."""
 
+import csv
 import errno
+from pathlib import Path
+from statistics import mean, stdev
 
 import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -10,10 +13,13 @@ from PIL import Image
 from training.train import run_training
 from visualization.plots import (
     _baseline_vs_tuned_figure,
+    _comparison_figure,
+    _comparison_rows,
     _save_png,
     _seed_variability_figure,
     _training_figure,
     _value_iteration_figure,
+    generate_comparison_plots,
     generate_training_plots,
 )
 
@@ -111,8 +117,102 @@ def test_invalid_window_is_reported_before_reading_csvs(tmp_path):
         generate_training_plots(tmp_path, tmp_path, window=0)
 
 
-# TODO(SNAKE-19): Test comparison charts with held-out evaluation records,
-# including methods without winning episodes.
+BENCHMARK_DIR = (Path(__file__).resolve().parents[1] / "results" / "experiments"
+                 / "benchmark" / "baseline")
+EXPECTED_COMPARISONS = (
+    ("evaluation_comparison.png", "mean_total_reward", "Reward per episode", 1),
+    ("success_rate_comparison.png", "win_rate", "Successful episodes (%)", 100),
+    ("food_collected_comparison.png", "mean_apples", "Apples per episode", 1),
+    ("steps_to_win_comparison.png", "mean_winning_steps", "Steps per winning episode", 1),
+    ("training_time_comparison.png", "training_seconds", "Wall-clock seconds per run", 1),
+)
+
+
+@pytest.mark.parametrize("filename,metric,ylabel,scale", EXPECTED_COMPARISONS)
+def test_comparison_means_and_sample_sd_match_held_out_seed_runs(filename, metric, ylabel, scale):
+    rows = _comparison_rows(BENCHMARK_DIR / "evaluation_summary.csv")
+    with (BENCHMARK_DIR / "evaluation_runs.csv").open(newline="", encoding="utf-8") as file:
+        runs = list(csv.DictReader(file))
+    figure = _comparison_figure(rows, metric, "Comparison", ylabel, scale)
+    axis, = figure.axes
+    assert axis.get_ylabel() == ylabel
+    assert "±1 sample SD across training seeds" in axis.get_title()
+    assert [label.get_text() for label in axis.get_xticklabels()] == [
+        "Value Iteration\ngreedy (n=3)", "Q-Learning\ngreedy (n=3)",
+        "REINFORCE\ngreedy (n=3)", "REINFORCE\nstochastic (n=3)",
+    ]
+    for index, (row, bar) in enumerate(zip(rows, axis.patches, strict=True)):
+        values = [float(run[metric]) for run in runs
+                  if (run["method"], run["policy_mode"]) == (row["method"], row["policy_mode"])]
+        expected_mean, expected_sd = mean(values) * scale, stdev(values) * scale
+        assert bar.get_height() == pytest.approx(expected_mean)
+        error_bar = axis.containers[2 * index].lines[2][0]
+        segment, = error_bar.get_segments()
+        assert segment[:, 0] == pytest.approx([index, index])
+        assert segment[:, 1] == pytest.approx([expected_mean - expected_sd, expected_mean + expected_sd])
+
+
+@pytest.mark.parametrize("missing", ["", "N/A"])
+def test_comparison_distinguishes_no_wins_one_winning_seed_and_zero_sd(tmp_path, missing):
+    with (BENCHMARK_DIR / "evaluation_summary.csv").open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        rows = list(reader)
+        fields = reader.fieldnames
+    rows[0].update(runs_with_wins=0, mean_winning_steps_mean=missing,
+                   mean_winning_steps_std=missing, win_rate_mean=0, win_rate_std=0)
+    rows[1].update(runs_with_wins=1, mean_winning_steps_mean=12, mean_winning_steps_std=0,
+                   win_rate_mean=0.3, win_rate_std=0.2)
+    summary = tmp_path / "evaluation_summary.csv"
+    with summary.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    parsed = _comparison_rows(summary)
+    axis, = _comparison_figure(parsed, "mean_winning_steps", "Steps", "Steps", 1).axes
+    assert parsed[0]["mean_winning_steps_mean"] is None
+    assert [label.get_text() for label in axis.texts][:2] == ["N/A", "12"]
+    assert [bar.get_height() for bar in axis.patches] == pytest.approx([12, 41 / 3, 41 / 3])
+    assert axis.containers[0].errorbar is None
+    assert axis.containers[2].errorbar is not None
+
+    axis, = _comparison_figure(parsed, "win_rate", "Success", "Percent", 100).axes
+    assert [bar.get_height() for bar in axis.patches][:2] == [0, 30]
+    segment, = axis.containers[2].lines[2][0].get_segments()
+    assert segment[:, 1] == pytest.approx([10, 50])
+
+
+@pytest.mark.parametrize("invalid", ["invalid", "-1", "inf"])
+def test_comparison_rejects_invalid_standard_deviation(tmp_path, invalid):
+    header, row, *_ = (BENCHMARK_DIR / "evaluation_summary.csv").read_text().splitlines()
+    cells = row.split(",")
+    cells[header.split(",").index("win_rate_std")] = invalid
+    summary = tmp_path / "evaluation_summary.csv"
+    summary.write_text(header + "\n" + ",".join(cells) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"evaluation_summary.csv:2: invalid metric value"):
+        generate_comparison_plots(summary, tmp_path)
+
+
+def test_comparison_requires_winning_steps_column(tmp_path):
+    summary = tmp_path / "evaluation_summary.csv"
+    header = (BENCHMARK_DIR / summary.name).read_text().splitlines()[0]
+    summary.write_text(header.replace("mean_winning_steps_mean,", "") + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing columns mean_winning_steps_mean"):
+        generate_comparison_plots(summary, tmp_path)
+
+
+def test_comparison_exports_five_pngs_without_touching_other_artifacts(tmp_path):
+    existing = tmp_path / "seed_variability.png"
+    existing.write_bytes(b"existing figure")
+    paths = generate_comparison_plots(BENCHMARK_DIR / "evaluation_summary.csv", tmp_path)
+    assert paths == tuple(tmp_path / spec[0] for spec in EXPECTED_COMPARISONS)
+    assert set(tmp_path.iterdir()) == {*paths, existing}
+    assert existing.read_bytes() == b"existing figure"
+    for path in paths:
+        with Image.open(path) as image:
+            assert image.format == "PNG"
+            assert image.size == (1800, 900)
+            image.verify()
 
 
 def test_seed_variability_distinguishes_zero_missing_and_single_seed(tmp_path):

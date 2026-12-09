@@ -13,6 +13,7 @@ from evaluation.evaluate import (
     METHODS, EvaluationResult, evaluate_policy, make_greedy_selector,
     make_stochastic_selector, summarize_method, summarize_run, write_results,
 )
+from training.freeze_policies import POLICIES_DIR, freeze_policies
 from training.model_io import (
     load_model, save_q_learning_agent, save_reinforce_policy, save_value_iteration_policy,
 )
@@ -279,7 +280,8 @@ def _load_overrides(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", required=True, choices=("smoke", "baseline", "tune", "benchmark", "plots"))
+    parser.add_argument("--mode", required=True,
+                        choices=("smoke", "baseline", "tune", "benchmark", "plots", "freeze"))
     parser.add_argument("--algorithms", nargs="+", choices=METHODS)
     parser.add_argument("--seeds", nargs="+", type=int)
     for option in ("episodes", "evaluation-episodes", "progress-every", "moving-average"):
@@ -289,6 +291,16 @@ def main(argv=None):
     parser.add_argument("--save-models", action="store_true")
     parser.add_argument("--generate-plots", action="store_true")
     args = parser.parse_args(argv)
+    if args.mode == "freeze":
+        if any(value is not None and value is not False
+               for key, value in vars(args).items() if key not in ("mode", "output_dir")):
+            parser.error("freeze uses the locked original-game protocol and accepts only --output-dir")
+        try:
+            root = freeze_policies(args.output_dir or POLICIES_DIR)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.error(str(error))
+        print(f"Verified frozen policies written to {root}")
+        return root
     _options(parser, args)
     root = (args.output_dir or ROOT / ("tuning" if args.mode == "tune" else args.mode)).resolve()
     try:

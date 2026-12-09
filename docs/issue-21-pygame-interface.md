@@ -12,61 +12,18 @@
 - The stats panel shows score, apples collected, the last action's reward, cumulative reward, step count, and game status. Status includes ready, running, paused, win, collisions, step limit, and model errors.
 - [`tests/test_game_ui.py`](../tests/test_game_ui.py) tests branded assets, directional eyes, board rendering, policy selection and playback, controls, step timing, and unusable artifacts.
 
-## Generate the three model files on Windows
-
-`run_training()` returns a policy or agent. The corresponding `save_*` function in `training.model_io` writes versioned JSON. Paste this PowerShell block from the repository root. It trains only missing models and checks all three with the existing loader. Value Iteration uses the default planning settings. Q-Learning and REINFORCE each use 10,000 episodes and seed 42. Training CSVs are written to temporary staging within `models/` and removed on completion. The `models/` directory is intentionally ignored by Git.
-
-```powershell
-@'
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-from training.model_io import (
-    load_model,
-    save_q_learning_agent,
-    save_reinforce_policy,
-    save_value_iteration_policy,
-)
-from training.train import run_training
-
-models = Path("models")
-models.mkdir(exist_ok=True)
-jobs = (
-    ("value_iteration", save_value_iteration_policy, {}),
-    ("q_learning", save_q_learning_agent, {"episodes": 10_000}),
-    ("reinforce", save_reinforce_policy, {"episodes": 10_000}),
-)
-
-with TemporaryDirectory(prefix="snake-demo-", dir=models) as directory:
-    staging = Path(directory)
-    for method, save, options in jobs:
-        target = models / f"{method}.json"
-        if not target.exists() and not target.is_symlink():
-            result = run_training(method, seed=42, output_dir=staging / "metrics", **options)
-            candidate = staging / target.name
-            save(result.policy, candidate)
-            load_model(candidate)
-            try:
-                candidate.rename(target)  # Windows refuses to replace an existing file.
-            except FileExistsError:
-                pass
-        print(f"Loaded {target}: {type(load_model(target)).__name__}")
-'@ | python -B -
-```
-
-## Launch and controls
+## Current launch and controls
 
 From the repository root in PowerShell:
 
 ```powershell
-python -m visualization.renderer
+python main.py demo
+python main.py demo --robustness
 ```
 
-For a different model directory, use `python -m visualization.renderer --model-dir 'C:\path\to\models'`. The renderer expects `value_iteration.json`, `q_learning.json`, and `reinforce.json`. It checks model compatibility with the active environment. Value Iteration uses the saved state-action mapping. Q-Learning and REINFORCE choose greedy actions from their saved parameters.
+Both commands open the same interface with the verified frozen-policy manifest. **Original** is available as the control condition alongside **Starting States**, **Action Noise**, and **Food Reward**. Use `--policy-dir` for another verified frozen manifest directory and `--seed` for a frozen training seed. Interactive playback uses the checked-in checkpoints and requires no training. See the [current demo controls and examples](robustness.md#unified-cli-and-pygame-demonstration).
 
-Click an algorithm or press **1**, **2**, or **3** for Value Iteration, Q-Learning, or REINFORCE, respectively. Click **Start** to begin or resume, **Pause** to hold the episode, and **Reset** to restore the board and counters. **Space** toggles start or pause, **R** resets, and **Esc** quits.
-
-## Verification and limitations
+## Historical verification for Issue #21
 
 | Windows test command | Result |
 | --- | --- |
@@ -88,11 +45,3 @@ The native Windows window was opened and visually checked for the title, uploade
 - [`caf179a`](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/caf179a) added the Pygame renderer, saved-policy playback, and UI tests.
 - [`6666c5b`](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/6666c5b) added the branding, logo, licensed font, and directional eyes.
 - The test results, native screenshot, and confirmed manual demo provide evidence for the team contribution record.
-
-## Load an experiment seed
-
-```powershell
-python main.py --experiment-dir results/experiments/benchmark/tuned --seed 48
-```
-
-The renderer loads each algorithm from its own run directory and uses the existing greedy playback controls.

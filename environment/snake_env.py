@@ -16,6 +16,7 @@ from .game import (
     spawn_food,
     resolve_transition,
     transition,
+    turn_direction,
 )
 
 
@@ -204,3 +205,44 @@ class SnakeEnv:
     def close(self) -> None:
         """No rendering resources need to be released."""
         pass
+
+
+class ActionNoiseSnakeEnv(SnakeEnv):
+    """Opt-in evaluation environment with noise on live actions."""
+
+    draw_count = 20
+    requested_draws = 18
+
+    def __init__(self, seed: int | None = RL_CONFIG.random_seed):
+        super().__init__(seed=seed)
+        self._action_rng = random.Random(seed)
+
+    def reset(
+        self,
+        seed: int | None = None,
+        start_index: int | None = None,
+    ) -> tuple[SnakeState, dict]:
+        observation = super().reset(seed=seed, start_index=start_index)
+        if seed is not None:
+            self._action_rng.seed(seed)
+        return observation
+
+    def step(
+        self,
+        action: int | Action,
+    ) -> tuple[SnakeState, float, bool, bool, dict]:
+        """Execute the requested action 90% of the time, or either alternative 5%."""
+        state = self.get_state()
+        if self.done:
+            return super().step(action)
+        turn_direction(state.direction, action)  # Validate before drawing noise.
+        requested = Action(action)
+        executed = requested
+        draw = self._action_rng.randrange(self.draw_count)
+        if draw >= self.requested_draws:
+            alternatives = tuple(candidate for candidate in self.action_space if candidate != requested)
+            executed = alternatives[draw - self.requested_draws]
+
+        next_state, reward, terminated, truncated, info = super().step(executed)
+        info.update(requested_action=int(requested), executed_action=int(executed))
+        return next_state, reward, terminated, truncated, info

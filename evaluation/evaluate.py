@@ -159,6 +159,21 @@ def make_stochastic_selector(policy, seed: int):
 # Episode evaluation
 # ==================================================
 
+def play_episode(env, selector, *, start_index, seed=None, gamma=RL_CONFIG.gamma, observe_step=None):
+    """Run a fixed selector against an existing environment until its episode ends."""
+    state, _ = env.reset(seed=seed, start_index=start_index)
+    discounted_return, discount = 0.0, 1.0
+    while not env.done:
+        requested = selector(state)
+        next_state, reward, _, _, info = env.step(requested)
+        if observe_step is not None:
+            observe_step(state, requested, next_state, reward, info)
+        state = next_state
+        discounted_return += discount * reward
+        discount *= gamma
+    return info, discounted_return
+
+
 def evaluate_policy(
     selector: Callable[[SnakeState], object],
     *,
@@ -183,14 +198,8 @@ def evaluate_policy(
     try:
         for episode in range(episodes):
             started = time.perf_counter()
-            discounted_return, discount = 0.0, 1.0
             start_index = episode % schedule
-            state, _ = env.reset(start_index=start_index)
-            info = {}
-            while not env.done:
-                state, reward, _, _, info = env.step(selector(state))
-                discounted_return += discount * reward
-                discount *= gamma
+            info, discounted_return = play_episode(env, selector, start_index=start_index, gamma=gamma)
             records.append(
                 EpisodeRecord(
                     method=method,
