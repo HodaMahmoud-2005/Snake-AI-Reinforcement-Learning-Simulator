@@ -1,5 +1,20 @@
 # Contribution evidence
 
+## Core project and submission
+
+| Member | Recorded contribution | Repository evidence |
+| --- | --- | --- |
+| Hany | Configured the original environment, implemented the deterministic transitions, and verified the game with tests and diagrams. | [Transition implementation](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/6403c6f) · [Tests and diagrams](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/4aab0e4) |
+| Hoda | Implemented and verified Value Iteration. Led the checked-in experiment enhancements and robustness integration. | [Value Iteration](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/commit/1b52830) · [Experiment enhancements](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/40) · [Robustness integration](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/49) |
+| Basmala | Implemented Q-Learning, shared training and model persistence, and the unified entry point. | [Learning and training](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/36) · [Unified CLI and integration tests](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/42) |
+| Jowairya | Implemented trajectory handling and REINFORCE updates and built the shared evaluator. | [REINFORCE](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/34) · [Evaluation framework](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/37) |
+| Mohamed | Implemented training curves, comparison charts, the Pygame demo and branding, and prepared the README and final report. | [Learning curves](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/38) · [Pygame](https://github.com/HodaMahmoud-2005/Snake-AI-Reinforcement-Learning-Simulator/pull/39) · [Comparison chart evidence](../reports/algorithm_comparison.md#snake-19-report-figures) · [README](../README.md) · [Final report](final_report.md) |
+
+### Shared testing and presentation
+
+- The [final report verification section](final_report.md#7-contributions-and-verification) records the full Windows test run and command smoke checks. The [team presentation guide](COMPLETE_PROJECT_GUIDE_EN.md) contains demo examples, technical revision material, and viva questions.
+- The table records work attributable from Git history and the project artifacts. Each teammate should confirm their individual testing and presentation entries during final review. Rehearsal completion, peer review of the final report and README, and submission sign-off remain pending.
+
 ## Optional robustness bonus
 
 | Backlog item | Work recorded | Evidence |
